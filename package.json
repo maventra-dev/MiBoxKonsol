@@ -1,7 +1,7 @@
 {
   "name": "mibox-konsol",
   "productName": "MiBox Konsol",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Android TV, Google TV ve Xiaomi Mi Box cihazları için sıfırdan tasarlanmış modern masaüstü komuta ve bakım merkezi.",
   "main": "dist-electron/electron/main.js",
   "author": "maventra-dev",

@@ -2,7 +2,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ArrowUp,
+  Bluetooth,
   Download,
+  Eye,
   File,
   Folder,
   FolderOpen,
@@ -12,12 +14,19 @@ import {
   RefreshCw,
   ShieldCheck,
   Trash2,
+  Tv,
   Upload,
   Wifi,
+  X,
   Zap
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import type { PingDiagnostics, RemoteFileEntry } from "../../types/ipc";
+import type {
+  BluetoothCecState,
+  PingDiagnostics,
+  RemoteFileEntry,
+  RemoteFilePreview
+} from "../../types/ipc";
 
 const DNS_PRESETS: Array<{
   label: string;
@@ -58,6 +67,9 @@ export const BridgeStage: React.FC = () => {
   const [pingDiag, setPingDiag] = useState<PingDiagnostics | null>(null);
   const [pingBusy, setPingBusy] = useState(false);
   const [fsDragOver, setFsDragOver] = useState(false);
+  const [btCec, setBtCec] = useState<BluetoothCecState | null>(null);
+  const [btBusy, setBtBusy] = useState(false);
+  const [previewItem, setPreviewItem] = useState<RemoteFilePreview | null>(null);
 
   // Remote /sdcard Explorer state
   const [cwd, setCwd] = useState("/sdcard");
@@ -90,6 +102,14 @@ export const BridgeStage: React.FC = () => {
 
   useEffect(() => {
     void loadDirectory(cwd);
+    if (connection.connected) {
+      void window.mibox
+        .getBluetoothCec()
+        .then(setBtCec)
+        .catch(() => setBtCec(null));
+    } else {
+      setBtCec(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connection.connected]);
 
@@ -366,6 +386,97 @@ export const BridgeStage: React.FC = () => {
             ))}
           </div>
         </div>
+
+        {/* Bluetooth Accessories & HDMI-CEC Power Shield */}
+        <div className="deck-panel p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Bluetooth className="w-4 h-4 text-sky-400" />
+              <h3 className="text-xs font-extrabold uppercase tracking-wider">Bluetooth & HDMI-CEC</h3>
+            </div>
+            <button
+              type="button"
+              disabled={!connection.connected}
+              onClick={async () => {
+                await window.mibox.openTvBluetoothSettings();
+                notify("info", "TV Bluetooth eşleştirme menüsü açıldı");
+              }}
+              className="text-[11px] font-bold text-orange-500 hover:underline disabled:opacity-40 cursor-pointer"
+            >
+              Eşleştirme Aç
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={!connection.connected || btBusy}
+              onClick={async () => {
+                setBtBusy(true);
+                try {
+                  const next = !(btCec?.btEnabled ?? true);
+                  await window.mibox.setBluetoothEnabled(next);
+                  setBtCec(await window.mibox.getBluetoothCec());
+                  notify("success", `Bluetooth ${next ? "açıldı" : "kapatıldı"}`);
+                } finally {
+                  setBtBusy(false);
+                }
+              }}
+              className={`deck-module deck-module-interactive p-2.5 text-left cursor-pointer ${
+                btCec?.btEnabled ? "border-emerald-500/35" : ""
+              }`}
+            >
+              <div className="text-[11px] font-extrabold">Bluetooth Radyo</div>
+              <div className="mono-metric text-[10px] text-emerald-500 mt-0.5">
+                {btCec ? (btCec.btEnabled ? "AÇIK" : "KAPALI") : "—"}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={!connection.connected || btBusy}
+              onClick={async () => {
+                setBtBusy(true);
+                try {
+                  const next = !(btCec?.hdmiCecEnabled ?? true);
+                  await window.mibox.setHdmiCecEnabled(next);
+                  setBtCec(await window.mibox.getBluetoothCec());
+                  notify("success", `HDMI-CEC ortak güç kontrolü ${next ? "açıldı" : "kapatıldı"}`);
+                } finally {
+                  setBtBusy(false);
+                }
+              }}
+              className={`deck-module deck-module-interactive p-2.5 text-left cursor-pointer ${
+                btCec?.hdmiCecEnabled ? "border-orange-500/35" : ""
+              }`}
+            >
+              <div className="text-[11px] font-extrabold flex items-center gap-1">
+                <Tv className="w-3 h-3 text-orange-500" />
+                HDMI-CEC
+              </div>
+              <div className="mono-metric text-[10px] text-orange-400 mt-0.5">
+                {btCec ? (btCec.hdmiCecEnabled ? "AKTİF" : "DEVRE DIŞI") : "—"}
+              </div>
+            </button>
+          </div>
+
+          {btCec && btCec.devices.length > 0 && (
+            <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+              {btCec.devices.map((dev) => (
+                <div key={dev.mac} className="deck-module px-2.5 py-1.5 flex items-center justify-between text-[11px]">
+                  <span className="font-bold truncate">{dev.name}</span>
+                  <span
+                    className={`mono-metric text-[10px] shrink-0 ${
+                      dev.connected ? "text-emerald-500 font-bold" : "opacity-60"
+                    }`}
+                  >
+                    {dev.connected ? "BAĞLI" : dev.mac}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* RIGHT COLUMN: Finder-Style /sdcard File Bridge (Supports Multi-File Drag & Drop) */}
@@ -553,6 +664,23 @@ export const BridgeStage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  {!entry.isDir && entry.sizeBytes <= 4 * 1024 * 1024 && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const prev = await window.mibox.previewRemoteFile(entry.path, entry.sizeBytes);
+                          setPreviewItem(prev);
+                        } catch (err) {
+                          notify("error", err instanceof Error ? err.message : String(err));
+                        }
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-orange-500/15 text-orange-500 cursor-pointer"
+                      title="Hızlı Önizleme (Metin / Görsel)"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   {!entry.isDir && (
                     <button
                       type="button"
@@ -597,6 +725,49 @@ export const BridgeStage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* Quick-Look File Preview Modal */}
+      {previewItem && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setPreviewItem(null)}
+        >
+          <div
+            className="deck-panel w-full max-w-2xl max-h-[82vh] overflow-hidden flex flex-col p-5 gap-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold truncate">{previewItem.name}</div>
+                <div className="mono-metric text-[11px] truncate" style={{ color: "var(--ink-3)" }}>
+                  {previewItem.path} · {formatBytes(previewItem.sizeBytes)}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                className="p-1.5 rounded-lg hover:bg-zinc-500/20 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto rounded-xl bg-zinc-950 border border-white/10 p-3">
+              {previewItem.kind === "image" ? (
+                <img
+                  src={previewItem.content}
+                  alt={previewItem.name}
+                  className="max-h-[62vh] mx-auto object-contain rounded-lg"
+                />
+              ) : (
+                <pre className="mono-metric text-xs text-zinc-200 whitespace-pre-wrap break-words">
+                  {previewItem.content}
+                </pre>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

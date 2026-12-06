@@ -58,7 +58,7 @@ export const TopHud: React.FC = () => {
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-sm tracking-tight uppercase">MIBOX</span>
               <span className="mono-metric text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-500">
-                DECK 2.1
+                DECK 2.2
               </span>
             </div>
           </div>

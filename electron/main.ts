@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { DownloadProgressEvent, LogEntry, LogLevel } from "../src/types/ipc";
+import type { DownloadProgressEvent, LogEntry, LogLevel, RemoteMacro } from "../src/types/ipc";
 import { AdbEngine } from "./services/adbEngine";
 import {
   downloadCatalogApk,
@@ -35,7 +35,7 @@ import { findScrcpyExecutable, launchScrcpy } from "./services/scrcpyService";
 import { SnapshotService } from "./services/snapshotService";
 import { StreamService } from "./services/streamService";
 
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.2.0";
 const args = process.argv.slice(1);
 const isVersionFlag = args.includes("--version");
 const isSelftestFlag = args.includes("--selftest");
@@ -198,6 +198,8 @@ function registerIpcHandlers(): void {
   ipcMain.handle("pkg:restore", (_e, pkg: string) => adbEngine.restorePackage(pkg));
   ipcMain.handle("pkg:clearData", (_e, pkg: string) => adbEngine.clearAppData(pkg));
   ipcMain.handle("pkg:backupApk", (_e, pkg: string) => adbEngine.backupApk(pkg));
+  ipcMain.handle("pkg:inspect", (_e, pkg: string) => adbEngine.inspectPackage(pkg));
+  ipcMain.handle("pkg:openTvSettings", (_e, pkg: string) => adbEngine.openTvAppSettings(pkg));
   ipcMain.handle("pkg:installFile", (_e, filePath: string, opts?: { replace?: boolean; downgrade?: boolean; grant?: boolean }) =>
     adbEngine.installApkOrBundle(filePath, opts)
   );
@@ -337,6 +339,14 @@ function registerIpcHandlers(): void {
     adbEngine.setPowerSleepState(stayAwake, timeoutMs)
   );
   ipcMain.handle("net:pingTv", () => adbEngine.measureLinkQuality());
+  ipcMain.handle("bt:getState", () => adbEngine.getBluetoothAndCecState());
+  ipcMain.handle("bt:setEnabled", (_e, enable: boolean) => adbEngine.setBluetoothEnabled(enable));
+  ipcMain.handle("cec:setEnabled", (_e, enable: boolean) => adbEngine.setHdmiCecEnabled(enable));
+  ipcMain.handle("bt:openSettings", () => adbEngine.openTvBluetoothSettings());
+  ipcMain.handle("fs:preview", (_e, remotePath: string, sizeBytes?: number) =>
+    adbEngine.previewRemoteFile(remotePath, sizeBytes)
+  );
+  ipcMain.handle("macro:run", (_e, macro: RemoteMacro) => adbEngine.runMacro(macro));
 
   // Network & Files
   ipcMain.handle("net:defaultSubnet", () => detectLocalSubnetPrefix());

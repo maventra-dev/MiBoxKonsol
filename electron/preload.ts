@@ -4,6 +4,7 @@ import type {
   AdbDeviceEntry,
   AppConfig,
   BackgroundAppEntry,
+  BluetoothCecState,
   CatalogItem,
   ConnectionState,
   DebloatCategory,
@@ -15,10 +16,13 @@ import type {
   LauncherEntry,
   LogEntry,
   PackageInfo,
+  PackageInspectDetail,
   PingDiagnostics,
   PowerSleepState,
   RamSweepResult,
   RemoteFileEntry,
+  RemoteFilePreview,
+  RemoteMacro,
   RunningProcessEntry,
   SnapshotDiffItem,
   SnapshotSummary
@@ -59,6 +63,8 @@ const api = {
   restorePackage: (pkg: string): Promise<void> => ipcRenderer.invoke("pkg:restore", pkg),
   clearAppData: (pkg: string): Promise<void> => ipcRenderer.invoke("pkg:clearData", pkg),
   backupApk: (pkg: string): Promise<string> => ipcRenderer.invoke("pkg:backupApk", pkg),
+  inspectPackage: (pkg: string): Promise<PackageInspectDetail> => ipcRenderer.invoke("pkg:inspect", pkg),
+  openTvAppSettings: (pkg: string): Promise<void> => ipcRenderer.invoke("pkg:openTvSettings", pkg),
   installPackageFile: (filePath: string, opts?: { replace?: boolean; downgrade?: boolean; grant?: boolean }): Promise<string> =>
     ipcRenderer.invoke("pkg:installFile", filePath, opts),
   getDebloatMetadata: (): Promise<{
@@ -117,6 +123,13 @@ const api = {
   setPowerSleep: (stayAwake: boolean, timeoutMs: number): Promise<void> =>
     ipcRenderer.invoke("power:setSleep", stayAwake, timeoutMs),
   pingTv: (): Promise<PingDiagnostics> => ipcRenderer.invoke("net:pingTv"),
+  getBluetoothCec: (): Promise<BluetoothCecState> => ipcRenderer.invoke("bt:getState"),
+  setBluetoothEnabled: (enable: boolean): Promise<void> => ipcRenderer.invoke("bt:setEnabled", enable),
+  setHdmiCecEnabled: (enable: boolean): Promise<void> => ipcRenderer.invoke("cec:setEnabled", enable),
+  openTvBluetoothSettings: (): Promise<void> => ipcRenderer.invoke("bt:openSettings"),
+  previewRemoteFile: (remotePath: string, sizeBytes?: number): Promise<RemoteFilePreview> =>
+    ipcRenderer.invoke("fs:preview", remotePath, sizeBytes),
+  runMacro: (macro: RemoteMacro): Promise<void> => ipcRenderer.invoke("macro:run", macro),
 
   // Network & Remote File Manager
   getDefaultSubnet: (): Promise<string> => ipcRenderer.invoke("net:defaultSubnet"),

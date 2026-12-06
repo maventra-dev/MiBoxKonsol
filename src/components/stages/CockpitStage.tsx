@@ -21,6 +21,7 @@ import {
   MonitorPlay,
   Moon,
   Play,
+  Plus,
   Power,
   Radio,
   RefreshCw,
@@ -39,10 +40,12 @@ import {
   Volume2,
   VolumeX,
   Wifi,
+  Workflow,
+  X,
   Zap
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import type { PowerSleepState } from "../../types/ipc";
+import type { MacroStep, PowerSleepState, RemoteMacro } from "../../types/ipc";
 
 const QUICK_LAUNCHERS: Array<{ label: string; pkg: string; accent: string }> = [
   { label: "SmartTube", pkg: "com.liskovsoft.smarttubetv.beta", accent: "text-rose-400 border-rose-500/25" },
@@ -108,6 +111,12 @@ export const CockpitStage: React.FC = () => {
     stayAwake: false,
     screenOffTimeoutMs: 1800000
   });
+  const [macroBusyId, setMacroBusyId] = useState<string | null>(null);
+  const [macroCreatorOpen, setMacroCreatorOpen] = useState(false);
+  const [newMacroName, setNewMacroName] = useState("");
+  const [newMacroApp, setNewMacroApp] = useState("org.smarttube.stable");
+  const [newMacroSweep, setNewMacroSweep] = useState(true);
+  const [newMacroVol, setNewMacroVol] = useState("6");
 
   // Pointer gesture tracking on TV canvas
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -995,6 +1004,135 @@ export const CockpitStage: React.FC = () => {
             IŞINLA
           </button>
         </form>
+
+        {/* Programmable Smart Macro Sequences Deck */}
+        <div className="deck-panel p-3.5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Workflow className="w-4 h-4 text-orange-500" />
+              <span className="text-xs font-extrabold uppercase tracking-wider">Akıllı Kumanda Makroları</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMacroCreatorOpen((v) => !v)}
+              className="px-2.5 py-1 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Plus className="w-3 h-3 text-emerald-500" />
+              Yeni Makro
+            </button>
+          </div>
+
+          {macroCreatorOpen && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newMacroName.trim()) return;
+                const steps: MacroStep[] = [];
+                if (newMacroSweep) steps.push({ kind: "ramsweep", value: "sweep" });
+                if (newMacroVol.trim()) steps.push({ kind: "volume", value: newMacroVol.trim() });
+                if (newMacroApp.trim()) steps.push({ kind: "launch", value: newMacroApp.trim() });
+                const created: RemoteMacro = {
+                  id: `m-${Date.now()}`,
+                  name: newMacroName.trim(),
+                  steps
+                };
+                await updateConfig({ macros: [...(config.macros || []), created] });
+                setNewMacroName("");
+                setMacroCreatorOpen(false);
+                notify("success", `"${created.name}" makrosu eklendi`);
+              }}
+              className="deck-module p-3 space-y-2.5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={newMacroName}
+                  onChange={(e) => setNewMacroName(e.target.value)}
+                  placeholder="Makro adı (ör. Akşam Maç Modu)"
+                  className="deck-input px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="text"
+                  value={newMacroApp}
+                  onChange={(e) => setNewMacroApp(e.target.value)}
+                  placeholder="Açılacak paket (opsiyonel)"
+                  className="deck-input px-2.5 py-1.5 text-xs mono-metric"
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={15}
+                    value={newMacroVol}
+                    onChange={(e) => setNewMacroVol(e.target.value)}
+                    placeholder="Ses"
+                    className="deck-input w-16 px-2 py-1.5 text-xs mono-metric"
+                    title="Ses Seviyesi"
+                  />
+                  <label className="text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newMacroSweep}
+                      onChange={(e) => setNewMacroSweep(e.target.checked)}
+                    />
+                    RAM Süpür
+                  </label>
+                  <button
+                    type="submit"
+                    className="ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+                  >
+                    Kaydet
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {(config.macros || []).map((mac) => (
+              <div
+                key={mac.id}
+                className="deck-module deck-module-interactive px-3 py-2 rounded-xl flex items-center gap-2"
+              >
+                <button
+                  type="button"
+                  disabled={macroBusyId !== null}
+                  onClick={async () => {
+                    if (!connection.connected) return setConnectModalOpen(true);
+                    setMacroBusyId(mac.id);
+                    pulseIr();
+                    try {
+                      await window.mibox.runMacro(mac);
+                      await refreshOverview();
+                      notify("success", `"${mac.name}" makrosu tamamlandı`);
+                    } catch (err) {
+                      notify("error", err instanceof Error ? err.message : String(err));
+                    } finally {
+                      setMacroBusyId(null);
+                    }
+                  }}
+                  className="flex items-center gap-1.5 text-xs font-extrabold cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>{macroBusyId === mac.id ? "Çalışıyor..." : mac.name}</span>
+                  <span className="mono-metric text-[10px] opacity-60">({mac.steps.length} adım)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void updateConfig({
+                      macros: (config.macros || []).filter((x) => x.id !== mac.id)
+                    })
+                  }
+                  className="opacity-50 hover:opacity-100 hover:text-rose-500 cursor-pointer"
+                  title="Makroyu Sil"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* RIGHT WING: Segmented Hardware Telemetry & Turbo Deck */}

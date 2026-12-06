@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { AppConfig, HistoryRecord } from "../../src/types/ipc";
+import type { AppConfig, HistoryRecord, RemoteMacro } from "../../src/types/ipc";
 import { DATA_ROOT, ensureStorageDirs } from "./paths";
 import { isValidPackageName } from "./sanitize";
 
@@ -22,6 +22,27 @@ export const DEFAULT_PROTECTED_PACKAGES = [
   "com.android.vending"
 ];
 
+export const DEFAULT_MACROS: RemoteMacro[] = [
+  {
+    id: "cinema_night",
+    name: "Gece Sinema Modu",
+    steps: [
+      { kind: "anim0", value: "0" },
+      { kind: "ramsweep", value: "sweep" },
+      { kind: "volume", value: "5" },
+      { kind: "launch", value: "org.smarttube.stable" }
+    ]
+  },
+  {
+    id: "home_turbo",
+    name: "Ana Ekran + RAM Temizle",
+    steps: [
+      { kind: "key", value: "3" },
+      { kind: "ramsweep", value: "sweep" }
+    ]
+  }
+];
+
 export const DEFAULT_CONFIG: AppConfig = {
   darkMode: true,
   logToFile: true,
@@ -31,7 +52,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   recentTargets: [],
   protectedPackages: [...DEFAULT_PROTECTED_PACKAGES],
   customLabels: {},
-  scrcpyProfile: "smooth"
+  scrcpyProfile: "smooth",
+  macros: [...DEFAULT_MACROS]
 };
 
 function writeJsonAtomic(filePath: string, data: unknown): void {
@@ -83,7 +105,8 @@ export class ConfigStore {
         recentTargets: recent,
         protectedPackages: Array.from(new Set([...DEFAULT_PROTECTED_PACKAGES, ...prot])),
         customLabels,
-        scrcpyProfile: raw.scrcpyProfile === "weak_wifi" || raw.scrcpyProfile === "quality" ? raw.scrcpyProfile : "smooth"
+        scrcpyProfile: raw.scrcpyProfile === "weak_wifi" || raw.scrcpyProfile === "quality" ? raw.scrcpyProfile : "smooth",
+        macros: Array.isArray(raw.macros) ? raw.macros.slice(0, 24) : structuredClone(DEFAULT_MACROS)
       };
     } catch {
       return structuredClone(DEFAULT_CONFIG);
@@ -125,6 +148,9 @@ export class ConfigStore {
         }
       }
       this.config.customLabels = next;
+    }
+    if (Array.isArray(patch.macros)) {
+      this.config.macros = patch.macros.slice(0, 24);
     }
     writeJsonAtomic(CONFIG_FILE, this.config);
     return this.get();

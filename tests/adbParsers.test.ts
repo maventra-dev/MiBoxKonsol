@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   canSafelyDisableStockLauncher,
   parseAdbDevices,
+  parseBluetoothDevices,
   parseDfData,
   parseDisplayInfo,
+  parseDumpsysPackage,
   parseGetPropMap,
   parseLsLa,
   parseMemInfo,
@@ -117,5 +119,58 @@ describe("ADB Output Parsers & Sanitizer", () => {
         { pkg: "com.spocky.projengmenu", isStock: false, enabled: true }
       ])
     ).toBe(true);
+  });
+
+  it("parses `dumpsys package` X-Ray version, SDK, APK size, and runtime permissions", () => {
+    const dump = [
+      "Packages:",
+      "  Package [org.smarttube.stable] (abc123):",
+      "    versionCode=795 minSdk=21 targetSdk=34",
+      "    versionName=25.40",
+      "    installerPackageName=null",
+      "    firstInstallTime=2026-08-12 19:10:00",
+      "    lastUpdateTime=2026-11-30 21:05:10",
+      "    runtime permissions:",
+      "      android.permission.RECORD_AUDIO: granted=true, flags=[ USER_SET ]",
+      "      android.permission.READ_EXTERNAL_STORAGE: granted=false, flags=[]"
+    ].join("\n");
+
+    const info = parseDumpsysPackage(
+      "org.smarttube.stable",
+      "SmartTube",
+      dump,
+      "package:/data/app/org.smarttube.stable/base.apk\n",
+      "26214400\n"
+    );
+
+    expect(info.versionName).toBe("25.40");
+    expect(info.versionCode).toBe("795");
+    expect(info.minSdk).toBe("21");
+    expect(info.targetSdk).toBe("34");
+    expect(info.installer).toBe("ADB / Sideload");
+    expect(info.apkSizeMb).toBe(25);
+    expect(info.grantedPermissions).toContain("android.permission.RECORD_AUDIO");
+    expect(info.deniedPermissions).toContain("android.permission.READ_EXTERNAL_STORAGE");
+  });
+
+  it("parses `dumpsys bluetooth_manager` bonded and connected accessories", () => {
+    const btRaw = [
+      "Bluetooth Status",
+      "  enabled: true",
+      "  state: ON",
+      "Bonded devices:",
+      "  AA:11:22:33:44:55 [BR/EDR] Xiaomi Voice Remote (connected)",
+      "  BB:66:77:88:99:00 [LE] Xbox Wireless Controller"
+    ].join("\n");
+
+    const bt = parseBluetoothDevices(btRaw);
+    expect(bt.enabled).toBe(true);
+    expect(bt.devices).toHaveLength(2);
+    expect(bt.devices[0]).toMatchObject({
+      mac: "AA:11:22:33:44:55",
+      name: "Xiaomi Voice Remote",
+      connected: true
+    });
+    expect(bt.devices[1].connected).toBe(false);
   });
 });

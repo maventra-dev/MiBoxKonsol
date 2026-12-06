@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.png" alt="MiBox Konsol Deck 2.1 — Uzamsal Android TV & Mi Box Donanım Güvertesi" width="100%">
+<img src="docs/banner.png" alt="MiBox Konsol Deck 2.2 — Uzamsal Android TV & Mi Box Donanım Güvertesi" width="100%">
 
 <br>
 
@@ -11,7 +11,7 @@
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-18181b?style=flat-square)](#indirme-ve-kurulum)
 
 **Xiaomi Mi Box, Mi TV Stick, Google TV ve Android TV cihazlarınız için uzamsal donanım güvertesi.**  
-*Electron 36 + TypeScript + React 19 + Tailwind CSS v4 ile sıfırdan tasarlanmış **MIBOX // DECK 2.1** mimarisi.*
+*Electron 36 + TypeScript + React 19 + Tailwind CSS v4 ile sıfırdan tasarlanmış **MIBOX // DECK 2.2** mimarisi.*
 
 [⬇️ Son Sürümü İndir](https://github.com/maventra-dev/MiBoxKonsol/releases/latest) &middot; [🐞 Hata Bildir](https://github.com/maventra-dev/MiBoxKonsol/issues/new) &middot; [✨ Özellik Öner](https://github.com/maventra-dev/MiBoxKonsol/issues/new)
 
@@ -23,10 +23,10 @@
 
 | Sahne | Yetenekler |
 | :--- | :--- |
-| **1 · Kokpit (`Alt+1`)** | 3 kanatlı canlı komuta sahnesi: solda fiziksel Mi Box kumanda silüeti (klavye yön tuşları, ses sürgüsü, renk/kanal/altyazı çekmecesi ve hızlı uygulama tuşları), ortada tıklanabilir/sürüklenebilir **16:9 Canlı TV Ekranı**, MP4/PNG kayıt, **60 FPS Scrcpy**, metin/URL ve **Pano Işınlama** çubuğu; sağda segmentli LED RAM/NAND göstergeleri, **RAM Turbo Süpürge**, **Ekran Uyku/Uyanık Tut** zamanlayıcısı ve `0x` Turbo animasyon anahtarı |
-| **2 · Uygulama Stüdyosu (`Alt+2`)** | Görsel uygulama kart ızgarası, 120+ paketlik Android TV / Xiaomi UAD debloat veritabanı, tek tık **6 Debloat Kartuşu**, siyah ekran koruma kilitli **Ana Ekran Başlatıcı (Launcher) Değiştirici**, yüzer çoklu seçim adası, APK yedekleme ve canlı fark (*diff*) analizli **Zaman Kapsülü (Snapshots)** |
+| **1 · Kokpit (`Alt+1`)** | 3 kanatlı canlı komuta sahnesi: fiziksel Mi Box kumanda silüeti (renk/kanal/altyazı çekmecesi + klavye yön tuşları), tıklanabilir/sürüklenebilir **16:9 Canlı TV Ekranı**, MP4/PNG kayıt, **60 FPS Scrcpy**, metin/URL/Pano ışınlama, **Programlanabilir Akıllı Kumanda Makroları**, segmentli LED RAM/NAND göstergeleri, **RAM Turbo Süpürge** ve **Ekran Uyku/Uyanık Tut** zamanlayıcısı |
+| **2 · Uygulama Stüdyosu (`Alt+2`)** | Görsel uygulama kart ızgarası, **Paket Röntgeni (`dumpsys` sürüm/SDK/APK boyutu/izin inceleyici + özel etiket atama)**, 120+ paketlik UAD debloat veritabanı, **6 Debloat Kartuşu**, siyah ekran koruma kilitli **Ana Ekran Başlatıcı (Launcher) Değiştirici**, yüzer çoklu seçim adası ve **Zaman Kapsülü (Snapshots)** |
 | **3 · Mağaza & APK Portalı (`Alt+3`)** | Gerçek sürükle-bırak `.apk` / `.apks` / `.xapk` / `.apkm` / `.zip` Split-Bundle yükleme portalı (`install-multiple`), **Doğrudan HTTPS URL'den APK İndir & Kur** çubuğu ve SHA-256 doğrulamalı seçkin açık kaynak Android TV vitrini |
-| **4 · Ağ & Dosya Köprüsü (`Alt+4`)** | Tek tık **Özel DNS & Reklam Kalkanı** (*AdGuard*, *Cloudflare*, *Quad9*, özel DoT), TCP/IP `5555` kablosuz köprü, **Canlı ADB Hat Gecikme (Ping) Ölçer** ve çoklu dosya sürükle-bırak destekli `/sdcard` görsel dosya gezgini |
+| **4 · Ağ & Dosya Köprüsü (`Alt+4`)** | Tek tık **Özel DNS & Reklam Kalkanı**, **Bluetooth Aksesuar & HDMI-CEC Güç Kalkanı**, TCP/IP `5555` kablosuz köprü, **Canlı ADB Gecikme (Ping) Ölçer** ve çoklu dosya sürükle-bırak + **Hızlı Önizleme (Quick-Look)** destekli `/sdcard` dosya gezgini |
 | **5 · Konsol & Kalibrasyon (`Alt+5`)** | Yan yana bölünmüş canlı `adb logcat` + etkileşimli `adb shell` terminali, **Canlı RAM (RSS) & Çalışan Süreç Radarı**, çözünürlük/DPI/Overscan ekran kalibratörü, `RUN_IN_BACKGROUND` arka plan RAM kısıtlayıcı, geri alınabilir (*Undo*) işlem geçmişi ve kilitli paket kalkanı |
 
 ---

@@ -150,6 +150,17 @@ export interface HistoryRecord {
   undoAction?: "enable" | "disable" | "restore";
 }
 
+export interface MacroStep {
+  kind: "key" | "launch" | "ramsweep" | "anim0" | "volume";
+  value: string;
+}
+
+export interface RemoteMacro {
+  id: string;
+  name: string;
+  steps: MacroStep[];
+}
+
 export interface AppConfig {
   darkMode: boolean;
   logToFile: boolean;
@@ -160,6 +171,7 @@ export interface AppConfig {
   protectedPackages: string[];
   customLabels: Record<string, string>;
   scrcpyProfile: "smooth" | "weak_wifi" | "quality";
+  macros: RemoteMacro[];
 }
 
 export interface BackgroundAppEntry {
@@ -210,6 +222,42 @@ export interface PingDiagnostics {
   host: string;
   reachable: boolean;
   adbRttMs: number | null;
+}
+
+export interface PackageInspectDetail {
+  pkg: string;
+  name: string;
+  versionName: string;
+  versionCode: string;
+  targetSdk: string;
+  minSdk: string;
+  installer: string;
+  firstInstallTime: string;
+  lastUpdateTime: string;
+  apkPaths: string[];
+  apkSizeMb: number | null;
+  grantedPermissions: string[];
+  deniedPermissions: string[];
+}
+
+export interface BluetoothDeviceItem {
+  mac: string;
+  name: string;
+  connected: boolean;
+}
+
+export interface BluetoothCecState {
+  btEnabled: boolean;
+  hdmiCecEnabled: boolean;
+  devices: BluetoothDeviceItem[];
+}
+
+export interface RemoteFilePreview {
+  name: string;
+  path: string;
+  kind: "text" | "image";
+  content: string;
+  sizeBytes: number;
 }
 
 export type WorkspaceTab =

@@ -55,7 +55,8 @@ const DEFAULT_CFG: AppConfig = {
   recentTargets: [],
   protectedPackages: [],
   customLabels: {},
-  scrcpyProfile: "smooth"
+  scrcpyProfile: "smooth",
+  macros: []
 };
 
 const AppContext = createContext<AppContextValue | null>(null);

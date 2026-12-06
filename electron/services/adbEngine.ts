@@ -7,15 +7,20 @@ import AdmZip from "adm-zip";
 import type {
   AdbDeviceEntry,
   BackgroundAppEntry,
+  BluetoothCecState,
+  BluetoothDeviceItem,
   ConnectionState,
   DeviceOverview,
   LauncherEntry,
   LogLevel,
   PackageInfo,
+  PackageInspectDetail,
   PingDiagnostics,
   PowerSleepState,
   RamSweepResult,
   RemoteFileEntry,
+  RemoteFilePreview,
+  RemoteMacro,
   RunningProcessEntry
 } from "../../src/types/ipc";
 import type { ConfigStore } from "./configStore";
@@ -233,6 +238,100 @@ export function canSafelyDisableStockLauncher(
   launchers: Array<{ pkg: string; isStock: boolean; enabled: boolean }>
 ): boolean {
   return launchers.some((l) => !l.isStock && l.enabled);
+}
+
+export function parseDumpsysPackage(
+  pkg: string,
+  name: string,
+  rawDumpsys: string,
+  rawPaths: string,
+  rawStatBytes: string
+): PackageInspectDetail {
+  const txt = rawDumpsys || "";
+  const verName = txt.match(/versionName=([^\s\r\n]+)/)?.[1] || "-";
+  const verCode = txt.match(/versionCode=(\d+)/)?.[1] || "-";
+  const minSdk = txt.match(/minSdk=(\d+)/)?.[1] || "-";
+  const targetSdk = txt.match(/targetSdk=(\d+)/)?.[1] || "-";
+  const installer = txt.match(/installerPackageName=([^\s\r\n]+)/)?.[1] || "ADB / Manuel";
+  const firstInstall = txt.match(/firstInstallTime=([^\r\n]+)/)?.[1]?.trim() || "-";
+  const lastUpdate = txt.match(/lastUpdateTime=([^\r\n]+)/)?.[1]?.trim() || "-";
+
+  const apkPaths = (rawPaths || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("package:"))
+    .map((l) => l.slice("package:".length).trim());
+
+  let totalBytes = 0;
+  for (const num of (rawStatBytes || "").split(/\s+/)) {
+    const v = Number(num);
+    if (!Number.isNaN(v) && v > 0) totalBytes += v;
+  }
+  const apkSizeMb = totalBytes > 0 ? Number((totalBytes / (1024 * 1024)).toFixed(2)) : null;
+
+  const granted = new Set<string>();
+  const denied = new Set<string>();
+  const permRe = /([a-zA-Z0-9_.]+\.permission\.[A-Z0-9_]+):\s*granted=(true|false)/g;
+  let m: RegExpExecArray | null;
+  while ((m = permRe.exec(txt)) !== null) {
+    if (m[2] === "true") granted.add(m[1]);
+    else denied.add(m[1]);
+  }
+
+  return {
+    pkg,
+    name,
+    versionName: verName,
+    versionCode: verCode,
+    targetSdk,
+    minSdk,
+    installer: installer === "null" ? "ADB / Sideload" : installer,
+    firstInstallTime: firstInstall,
+    lastUpdateTime: lastUpdate,
+    apkPaths,
+    apkSizeMb,
+    grantedPermissions: Array.from(granted).sort(),
+    deniedPermissions: Array.from(denied).sort()
+  };
+}
+
+export function parseBluetoothDevices(rawBt: string): { enabled: boolean; devices: BluetoothDeviceItem[] } {
+  const txt = rawBt || "";
+  const enabled =
+    /enabled:\s*true/i.test(txt) ||
+    /state:\s*ON/i.test(txt) ||
+    /mEnableExternal:\s*true/i.test(txt);
+
+  const map = new Map<string, BluetoothDeviceItem>();
+  for (const line of txt.split(/\r?\n/)) {
+    const macMatch = line.match(/([0-9A-F]{2}(?::[0-9A-F]{2}){5})/i);
+    if (!macMatch) continue;
+    const mac = macMatch[1].toUpperCase();
+    // Skip local adapter self-address lines
+    if (/address:/i.test(line) && !/device|bonded|connected/i.test(line)) continue;
+
+    const rest = line.slice((macMatch.index || 0) + mac.length).trim();
+    const cleanedName = rest
+      .replace(/^\[[^\]]*\]\s*/, "")
+      .replace(/^\([^)]*\)\s*/, "")
+      .replace(/\b(connected|bonded|true|false)\b/gi, "")
+      .replace(/[-:(),]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const isConn = /\bconnected\b/i.test(line) && !/disconnected/i.test(line);
+    const prev = map.get(mac);
+    map.set(mac, {
+      mac,
+      name: cleanedName || prev?.name || "Bluetooth Aygıtı",
+      connected: Boolean(prev?.connected || isConn)
+    });
+  }
+
+  return {
+    enabled,
+    devices: Array.from(map.values())
+  };
 }
 
 // ---------- ADB Engine Service ----------
@@ -1295,5 +1394,140 @@ export class AdbEngine {
     } catch {
       return { host: this.target, reachable: false, adbRttMs: null };
     }
+  }
+
+  // ---------- Deck 2.2: Package X-Ray, Bluetooth/HDMI-CEC, File Quick-Look & Macros ----------
+
+  async inspectPackage(pkg: string): Promise<PackageInspectDetail> {
+    this.assertSafePackage(pkg, true);
+    const script = [
+      `echo '===PATHS==='; pm path ${shQuote(pkg)}`,
+      `echo '===STAT==='; for p in $(pm path ${shQuote(pkg)} | cut -d: -f2); do stat -c %s "$p" 2>/dev/null || wc -c < "$p" 2>/dev/null; done`,
+      `echo '===DUMP==='; dumpsys package ${shQuote(pkg)}`
+    ].join("; ");
+
+    const res = await this.runShell(script, 15000, false);
+    const [beforeStat, afterStat] = res.stdout.split("===STAT===");
+    const [statPart, dumpPart] = (afterStat || "").split("===DUMP===");
+
+    const cfg = this.configStore.get();
+    const meta = lookupPackageMeta(pkg);
+    return parseDumpsysPackage(
+      pkg,
+      cfg.customLabels[pkg] || meta.name,
+      dumpPart || "",
+      (beforeStat || "").replace("===PATHS===", ""),
+      statPart || ""
+    );
+  }
+
+  async openTvAppSettings(pkg: string): Promise<void> {
+    this.assertSafePackage(pkg, true);
+    await this.runShell(
+      `am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d ${shQuote(`package:${pkg}`)}`,
+      8000
+    );
+  }
+
+  async getBluetoothAndCecState(): Promise<BluetoothCecState> {
+    const script = [
+      "echo '===CEC==='; settings get global hdmi_control_enabled",
+      "echo '===BTSET==='; settings get global bluetooth_on",
+      "echo '===BTDUMP==='; dumpsys bluetooth_manager 2>/dev/null | head -n 220"
+    ].join("; ");
+
+    const res = await this.runShell(script, 10000, false);
+    const cecMatch = res.stdout.match(/===CEC===\s*([^\r\n]*)/);
+    const btSetMatch = res.stdout.match(/===BTSET===\s*([^\r\n]*)/);
+    const dumpIdx = res.stdout.indexOf("===BTDUMP===");
+    const dumpTxt = dumpIdx >= 0 ? res.stdout.slice(dumpIdx + 12) : "";
+
+    const parsedBt = parseBluetoothDevices(dumpTxt);
+    const btFlag = (btSetMatch?.[1] || "").trim();
+    const cecFlag = (cecMatch?.[1] || "").trim();
+
+    return {
+      btEnabled: btFlag === "1" || parsedBt.enabled,
+      hdmiCecEnabled: cecFlag !== "0",
+      devices: parsedBt.devices
+    };
+  }
+
+  async setBluetoothEnabled(enable: boolean): Promise<void> {
+    await this.runShell(`svc bluetooth ${enable ? "enable" : "disable"}`, 8000);
+  }
+
+  async setHdmiCecEnabled(enable: boolean): Promise<void> {
+    await this.runShell(`settings put global hdmi_control_enabled ${enable ? "1" : "0"}`, 8000);
+  }
+
+  async openTvBluetoothSettings(): Promise<void> {
+    await this.runShell("am start -a android.settings.BLUETOOTH_SETTINGS", 8000);
+  }
+
+  async previewRemoteFile(remotePath: string, sizeBytes = 0): Promise<RemoteFilePreview> {
+    if (sizeBytes > 4 * 1024 * 1024) {
+      throw new Error("Önizleme yalnızca 4 MB altındaki metin ve görsel dosyalar için desteklenir.");
+    }
+    const ext = path.extname(remotePath).toLowerCase();
+    const imageMime: Record<string, string> = {
+      ".png": "image/png",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".webp": "image/webp",
+      ".gif": "image/gif"
+    };
+
+    const tmpFile = path.join(os.tmpdir(), `mibox-preview-${Date.now()}${ext}`);
+    try {
+      const pullRes = await this.runTargetAdb(["pull", remotePath, tmpFile], 20000, false);
+      if (pullRes.code !== 0 || !fs.existsSync(tmpFile)) {
+        throw new Error("Dosya önizleme için okunamadı.");
+      }
+      const buf = fs.readFileSync(tmpFile);
+      if (imageMime[ext]) {
+        return {
+          name: path.basename(remotePath),
+          path: remotePath,
+          kind: "image",
+          content: `data:${imageMime[ext]};base64,${buf.toString("base64")}`,
+          sizeBytes: buf.length
+        };
+      }
+      return {
+        name: path.basename(remotePath),
+        path: remotePath,
+        kind: "text",
+        content: buf.subarray(0, 65536).toString("utf-8"),
+        sizeBytes: buf.length
+      };
+    } finally {
+      if (fs.existsSync(tmpFile)) {
+        try { fs.unlinkSync(tmpFile); } catch { /* ignore */ }
+      }
+    }
+  }
+
+  async runMacro(macro: RemoteMacro): Promise<void> {
+    for (const step of macro.steps) {
+      if (step.kind === "key") {
+        await this.sendKeyEvent(step.value);
+      } else if (step.kind === "launch") {
+        await this.launchApp(step.value).catch(() => null);
+      } else if (step.kind === "ramsweep") {
+        await this.sweepBackgroundRam().catch(() => null);
+      } else if (step.kind === "anim0") {
+        await this.setAnimationScale("0").catch(() => null);
+      } else if (step.kind === "volume") {
+        await this.setVolume(Number(step.value) || 5).catch(() => null);
+      }
+      await new Promise((r) => setTimeout(r, 320));
+    }
+    this.configStore.addHistory({
+      target: this.target,
+      action: `Makro Çalıştırıldı: ${macro.name}`,
+      detail: `${macro.steps.length} adım tamamlandı`,
+      ok: true
+    });
   }
 }
