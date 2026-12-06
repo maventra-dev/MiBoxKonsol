@@ -176,6 +176,42 @@ export interface DownloadProgressEvent {
   percent: number;
 }
 
+export interface RunningProcessEntry {
+  pid: number;
+  user: string;
+  rssMb: number;
+  pkg: string;
+  name: string;
+  isSystem: boolean;
+  isProtected: boolean;
+}
+
+export interface RamSweepResult {
+  stoppedCount: number;
+  freedMb: number;
+  beforeUsedMb: number;
+  afterUsedMb: number;
+}
+
+export interface LauncherEntry {
+  pkg: string;
+  name: string;
+  isStock: boolean;
+  enabled: boolean;
+  isDefault: boolean;
+}
+
+export interface PowerSleepState {
+  stayAwake: boolean;
+  screenOffTimeoutMs: number;
+}
+
+export interface PingDiagnostics {
+  host: string;
+  reachable: boolean;
+  adbRttMs: number | null;
+}
+
 export type WorkspaceTab =
   | "cockpit"
   | "studio"

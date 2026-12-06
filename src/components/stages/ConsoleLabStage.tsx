@@ -13,14 +13,16 @@ import {
   RotateCcw,
   Send,
   Shield,
+  Square,
   Terminal,
   Trash2,
-  X
+  X,
+  Zap
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import type { BackgroundAppEntry, HistoryRecord } from "../../types/ipc";
+import type { BackgroundAppEntry, HistoryRecord, RunningProcessEntry } from "../../types/ipc";
 
-type LabMode = "terminal" | "display" | "shield";
+type LabMode = "terminal" | "processes" | "display" | "shield";
 
 const SHELL_MACROS = [
   { label: "getprop Özeti", cmd: "getprop | grep -E 'model|version|abi|hardware'" },
@@ -66,6 +68,10 @@ export const ConsoleLabStage: React.FC = () => {
   const [newProtectedPkg, setNewProtectedPkg] = useState("");
   const [diagReport, setDiagReport] = useState("");
 
+  // 4. Live RAM & Process Radar State
+  const [processes, setProcesses] = useState<RunningProcessEntry[]>([]);
+  const [procLoading, setProcLoading] = useState(false);
+
   useEffect(() => {
     const unsub = window.mibox.onLogcatLines((incoming) => {
       setLogcatLines((prev) => [...prev.slice(-600), ...incoming]);
@@ -102,10 +108,24 @@ export const ConsoleLabStage: React.FC = () => {
     }
   }, [notify]);
 
+  const loadProcesses = useCallback(async () => {
+    if (!connection.connected) return;
+    setProcLoading(true);
+    try {
+      const list = await window.mibox.listProcesses();
+      setProcesses(list);
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setProcLoading(false);
+    }
+  }, [connection.connected, notify]);
+
   useEffect(() => {
+    if (mode === "processes" && connection.connected) void loadProcesses();
     if (mode === "display" && connection.connected) void loadBgApps();
     if (mode === "shield") void loadShieldData();
-  }, [mode, connection.connected, loadBgApps, loadShieldData]);
+  }, [mode, connection.connected, loadProcesses, loadBgApps, loadShieldData]);
 
   const toggleLogcat = async () => {
     if (!connection.connected) return setConnectModalOpen(true);
@@ -171,6 +191,7 @@ export const ConsoleLabStage: React.FC = () => {
           {(
             [
               { id: "terminal", label: "Canlı Logcat & ADB Kabuğu", icon: <Terminal className="w-3.5 h-3.5" /> },
+              { id: "processes", label: "Canlı RAM & Süreç Radarı", icon: <Zap className="w-3.5 h-3.5" /> },
               { id: "display", label: "Ekran & Arka Plan Kalibrasyonu", icon: <Monitor className="w-3.5 h-3.5" /> },
               { id: "shield", label: "Koruma Kalkanı & İşlem Geçmişi", icon: <Shield className="w-3.5 h-3.5" /> }
             ] as const
@@ -343,6 +364,123 @@ export const ConsoleLabStage: React.FC = () => {
               </button>
             </form>
           </section>
+        </div>
+      )}
+
+      {/* SUB-MODE 1.5: LIVE RAM & PROCESS RADAR (TASK MANAGER) */}
+      {mode === "processes" && (
+        <div className="deck-panel p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-extrabold flex items-center gap-2">
+                <Zap className="w-4 h-4 text-emerald-500" />
+                Canlı Bellek (RSS) & Çalışan Süreç Radarı
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: "var(--ink-2)" }}>
+                TV belleğinde o an çalışan uygulama süreçlerini bellek tüketimine göre sıralar; tek tıkla arka planı süpürün.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!connection.connected || procLoading}
+                onClick={async () => {
+                  setProcLoading(true);
+                  try {
+                    const res = await window.mibox.sweepRam();
+                    await refreshOverview();
+                    await loadProcesses();
+                    notify(
+                      "success",
+                      `${res.stoppedCount} arka plan uygulaması kapatıldı (+${res.freedMb} MB RAM açıldı)`
+                    );
+                  } catch (err) {
+                    notify("error", err instanceof Error ? err.message : String(err));
+                  } finally {
+                    setProcLoading(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                Tüm Arka Planı Süpür
+              </button>
+
+              <button
+                type="button"
+                disabled={!connection.connected || procLoading}
+                onClick={() => void loadProcesses()}
+                className="deck-module deck-module-interactive p-2 rounded-xl cursor-pointer"
+                title="Süreç Listesini Yenile"
+              >
+                <RefreshCw className={`w-4 h-4 ${procLoading ? "animate-spin text-emerald-500" : ""}`} />
+              </button>
+            </div>
+          </div>
+
+          {!connection.connected ? (
+            <div className="deck-module p-10 text-center space-y-3">
+              <div className="text-xs font-bold">Canlı görev yöneticisini görmek için Mi Box'a bağlanın.</div>
+              <button
+                type="button"
+                onClick={() => setConnectModalOpen(true)}
+                className="px-4 py-2 rounded-xl bg-orange-500 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Cihaz Bağla
+              </button>
+            </div>
+          ) : processes.length === 0 ? (
+            <div className="deck-module p-10 text-center text-xs" style={{ color: "var(--ink-3)" }}>
+              {procLoading ? "Canlı süreç tablosu okunuyor..." : "Aktif paket süreci bulunamadı."}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {processes.map((proc) => (
+                <div key={`${proc.pid}-${proc.pkg}`} className="deck-module p-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-extrabold truncate">{proc.name}</span>
+                      <span
+                        className={`mono-metric text-[10px] px-1.5 py-0.2 rounded font-bold shrink-0 ${
+                          proc.rssMb >= 180
+                            ? "bg-rose-500/20 text-rose-400"
+                            : proc.rssMb >= 90
+                              ? "bg-orange-500/20 text-orange-400"
+                              : "bg-emerald-500/15 text-emerald-500"
+                        }`}
+                      >
+                        {proc.rssMb} MB
+                      </span>
+                    </div>
+                    <div className="mono-metric text-[10px] truncate" style={{ color: "var(--ink-3)" }}>
+                      PID {proc.pid} · {proc.pkg}
+                    </div>
+                  </div>
+
+                  {!proc.isProtected && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await window.mibox.forceStopApp(proc.pkg);
+                          await loadProcesses();
+                          await refreshOverview();
+                          notify("info", `${proc.name} durduruldu`);
+                        } catch (err) {
+                          notify("error", err instanceof Error ? err.message : String(err));
+                        }
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-500 text-[11px] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <Square className="w-3 h-3" />
+                      Kapat
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

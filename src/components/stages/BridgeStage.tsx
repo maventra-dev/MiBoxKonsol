@@ -13,10 +13,11 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
-  Wifi
+  Wifi,
+  Zap
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
-import type { RemoteFileEntry } from "../../types/ipc";
+import type { PingDiagnostics, RemoteFileEntry } from "../../types/ipc";
 
 const DNS_PRESETS: Array<{
   label: string;
@@ -50,10 +51,13 @@ function formatBytes(bytes: number): string {
 export const BridgeStage: React.FC = () => {
   const { connection, overview, refreshOverview, setConnectModalOpen, notify } = useApp();
 
-  // DNS & TCP/IP state
+  // DNS, Ping & TCP/IP state
   const [customDns, setCustomDns] = useState("");
   const [dnsBusy, setDnsBusy] = useState(false);
   const [tcpBusy, setTcpBusy] = useState(false);
+  const [pingDiag, setPingDiag] = useState<PingDiagnostics | null>(null);
+  const [pingBusy, setPingBusy] = useState(false);
+  const [fsDragOver, setFsDragOver] = useState(false);
 
   // Remote /sdcard Explorer state
   const [cwd, setCwd] = useState("/sdcard");
@@ -118,17 +122,55 @@ export const BridgeStage: React.FC = () => {
 
   const handleUpload = async () => {
     if (!connection.connected) return setConnectModalOpen(true);
-    const local = await window.mibox.pickLocalFile();
-    if (!local) return;
+    const localFiles = await window.mibox.pickMultiFiles();
+    if (!localFiles || localFiles.length === 0) return;
     setFsLoading(true);
     try {
-      await window.mibox.pushFile(local, cwd);
+      for (const f of localFiles) {
+        await window.mibox.pushFile(f, cwd);
+      }
       await loadDirectory(cwd);
-      notify("success", "Dosya TV belleğine aktarıldı");
+      notify("success", `${localFiles.length} dosya TV belleğine aktarıldı`);
     } catch (err) {
       notify("error", err instanceof Error ? err.message : String(err));
     } finally {
       setFsLoading(false);
+    }
+  };
+
+  const handleDropUpload = async (e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setFsDragOver(false);
+    const fileList = Array.from(e.dataTransfer.files || []);
+    if (fileList.length === 0) return;
+    if (!connection.connected) return setConnectModalOpen(true);
+
+    const paths = fileList.map((f) => window.mibox.getPathForFile(f)).filter(Boolean);
+    if (paths.length === 0) return;
+
+    setFsLoading(true);
+    try {
+      for (const p of paths) {
+        await window.mibox.pushFile(p, cwd);
+      }
+      await loadDirectory(cwd);
+      notify("success", `${paths.length} dosya sürükle-bırak ile ${cwd} dizinine gönderildi`);
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setFsLoading(false);
+    }
+  };
+
+  const handleRunPing = async () => {
+    if (!connection.connected) return setConnectModalOpen(true);
+    setPingBusy(true);
+    try {
+      const diag = await window.mibox.pingTv();
+      setPingDiag(diag);
+    } finally {
+      setPingBusy(false);
     }
   };
 
@@ -281,6 +323,28 @@ export const BridgeStage: React.FC = () => {
             <span className="mono-metric text-[11px] font-bold text-orange-500">:5555</span>
           </button>
 
+          <div className="deck-module p-3 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-extrabold flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-emerald-500" />
+                ADB Hat Gecikme Testi
+              </div>
+              <div className="mono-metric text-[11px] mt-0.5" style={{ color: "var(--ink-3)" }}>
+                {pingDiag?.adbRttMs != null
+                  ? `Canlı Yanıt Süresi: ${pingDiag.adbRttMs} ms`
+                  : "Wi-Fi / USB tepki süresini ölçün"}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={pingBusy}
+              onClick={() => void handleRunPing()}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+            >
+              {pingBusy ? "..." : "Ping Ölç"}
+            </button>
+          </div>
+
           <div className="grid grid-cols-2 gap-2 pt-1">
             {(
               [
@@ -304,8 +368,18 @@ export const BridgeStage: React.FC = () => {
         </div>
       </section>
 
-      {/* RIGHT COLUMN: Finder-Style /sdcard File Bridge */}
-      <section className="lg:col-span-8 deck-panel p-4 space-y-3.5">
+      {/* RIGHT COLUMN: Finder-Style /sdcard File Bridge (Supports Multi-File Drag & Drop) */}
+      <section
+        onDragOver={(e) => {
+          e.preventDefault();
+          setFsDragOver(true);
+        }}
+        onDragLeave={() => setFsDragOver(false)}
+        onDrop={(e) => void handleDropUpload(e)}
+        className={`lg:col-span-8 deck-panel p-4 space-y-3.5 transition ${
+          fsDragOver ? "ring-2 ring-orange-500 border-orange-500" : ""
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-orange-500" />

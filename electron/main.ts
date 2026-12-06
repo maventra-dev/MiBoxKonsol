@@ -5,7 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import type { DownloadProgressEvent, LogEntry, LogLevel } from "../src/types/ipc";
 import { AdbEngine } from "./services/adbEngine";
-import { downloadCatalogApk, TV_CATALOG, TV_CATEGORIES } from "./services/catalogService";
+import {
+  downloadCatalogApk,
+  downloadCustomUrlPackage,
+  TV_CATALOG,
+  TV_CATEGORIES
+} from "./services/catalogService";
 import { ConfigStore } from "./services/configStore";
 import {
   addUserFavorite,
@@ -30,7 +35,7 @@ import { findScrcpyExecutable, launchScrcpy } from "./services/scrcpyService";
 import { SnapshotService } from "./services/snapshotService";
 import { StreamService } from "./services/streamService";
 
-const APP_VERSION = "2.0.0";
+const APP_VERSION = "2.1.0";
 const args = process.argv.slice(1);
 const isVersionFlag = args.includes("--version");
 const isSelftestFlag = args.includes("--selftest");
@@ -141,10 +146,18 @@ function registerIpcHandlers(): void {
   ipcMain.handle("dialog:pickFile", async (_e, filters?: Array<{ name: string; extensions: string[] }>) => {
     if (!mainWindow) return null;
     const res = await dialog.showOpenDialog(mainWindow, {
-      properties: ["openFile"],
+      properties: ["openFile", "multiSelections"],
       filters: filters || [{ name: "Tüm Dosyalar", extensions: ["*"] }]
     });
     return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0];
+  });
+  ipcMain.handle("dialog:pickMultiFiles", async (_e, filters?: Array<{ name: string; extensions: string[] }>) => {
+    if (!mainWindow) return [];
+    const res = await dialog.showOpenDialog(mainWindow, {
+      properties: ["openFile", "multiSelections"],
+      filters: filters || [{ name: "Tüm Dosyalar", extensions: ["*"] }]
+    });
+    return res.canceled ? [] : res.filePaths;
   });
   ipcMain.handle("dialog:saveFile", async (_e, defaultName: string) => {
     if (!mainWindow) return null;
@@ -254,6 +267,15 @@ function registerIpcHandlers(): void {
     });
     return out;
   });
+  ipcMain.handle("store:installUrl", async (_e, rawUrl: string) => {
+    pushLog("INFO", `Uzak paket indiriliyor: ${rawUrl}`);
+    const pkgPath = await downloadCustomUrlPackage(rawUrl, emitDownloadProgress);
+    pushLog("INFO", `İndirilen paket doğrulanıp kuruluyor: ${path.basename(pkgPath)}`);
+    return adbEngine.installApkOrBundle(pkgPath, {
+      replace: true,
+      grant: configStore.get().installGrantPermissions
+    });
+  });
   ipcMain.handle("scrcpy:status", () => {
     const p = findScrcpyExecutable();
     return { installed: Boolean(p), path: p };
@@ -305,6 +327,16 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle("perf:listBgApps", () => adbEngine.listBackgroundPermissions());
   ipcMain.handle("perf:setBgApp", (_e, pkg: string, allow: boolean) => adbEngine.setBackgroundPermission(pkg, allow));
+  ipcMain.handle("perf:listProcesses", () => adbEngine.listRunningProcesses());
+  ipcMain.handle("perf:ramSweep", () => adbEngine.sweepBackgroundRam());
+  ipcMain.handle("launcher:list", () => adbEngine.getLauncherState());
+  ipcMain.handle("launcher:activateCustom", (_e, pkg: string) => adbEngine.activateCustomLauncher(pkg));
+  ipcMain.handle("launcher:restoreStock", () => adbEngine.restoreStockLauncher());
+  ipcMain.handle("power:getSleep", () => adbEngine.getPowerSleepState());
+  ipcMain.handle("power:setSleep", (_e, stayAwake: boolean, timeoutMs: number) =>
+    adbEngine.setPowerSleepState(stayAwake, timeoutMs)
+  );
+  ipcMain.handle("net:pingTv", () => adbEngine.measureLinkQuality());
 
   // Network & Files
   ipcMain.handle("net:defaultSubnet", () => detectLocalSubnetPrefix());
@@ -365,7 +397,7 @@ function createWindow(): void {
     minHeight: 680,
     frame: false,
     show: !isSelftestFlag,
-    backgroundColor: "#090d16",
+    backgroundColor: "#09090b",
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),

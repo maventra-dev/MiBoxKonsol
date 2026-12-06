@@ -12,7 +12,8 @@ import {
   RotateCcw,
   Search,
   Sparkles,
-  Tv
+  Tv,
+  Zap
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 
@@ -92,6 +93,17 @@ export const CommandPalette: React.FC = () => {
         run: async () => {
           const r = await window.mibox.saveScreenshot();
           notify("success", `Kaydedildi: ${r.filePath.split(/[/\\]/).pop()}`);
+        }
+      },
+      {
+        id: "act-ramsweep",
+        label: "RAM Turbo Süpürge (Arka Plan Süreçlerini Kapat)",
+        tag: "TURBO",
+        icon: <Zap className="w-4 h-4 text-emerald-500" />,
+        run: async () => {
+          const r = await window.mibox.sweepRam();
+          notify("success", `${r.stoppedCount} süreç kapatıldı (+${r.freedMb} MB RAM)`);
+          void refreshOverview();
         }
       },
       {

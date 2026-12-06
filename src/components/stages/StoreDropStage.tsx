@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileArchive,
   FolderOpen,
+  Link2,
   Play,
   Search,
   ShieldCheck,
@@ -24,6 +25,8 @@ export const StoreDropStage: React.FC = () => {
   const [installingLocal, setInstallingLocal] = useState<string | null>(null);
   const [optReplace, setOptReplace] = useState(true);
   const [optDowngrade, setOptDowngrade] = useState(false);
+  const [remoteUrl, setRemoteUrl] = useState("");
+  const [urlBusy, setUrlBusy] = useState(false);
 
   // Curated TV Store State
   const [categories, setCategories] = useState<string[]>(["Tümü"]);
@@ -95,6 +98,24 @@ export const StoreDropStage: React.FC = () => {
     ]);
     if (picked) {
       await installFromLocalPath(picked);
+    }
+  };
+
+  const handleInstallRemoteUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = remoteUrl.trim();
+    if (!trimmed) return;
+    if (!connection.connected) return setConnectModalOpen(true);
+    setUrlBusy(true);
+    try {
+      await window.mibox.installFromUrl(trimmed);
+      setRemoteUrl("");
+      await loadCatalogAndInstalled();
+      notify("success", "Uzak HTTPS paketi indirildi, doğrulandı ve kuruldu!");
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setUrlBusy(false);
     }
   };
 
@@ -213,6 +234,31 @@ export const StoreDropStage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Direct HTTPS URL Sideloader Bar */}
+        <form
+          onSubmit={(e) => void handleInstallRemoteUrl(e)}
+          className="mt-4 pt-4 border-t flex flex-wrap items-center gap-2.5"
+          style={{ borderColor: "var(--line)" }}
+        >
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+            <Link2 className="w-4 h-4" />
+          </div>
+          <input
+            type="url"
+            value={remoteUrl}
+            onChange={(e) => setRemoteUrl(e.target.value)}
+            placeholder="Doğrudan HTTPS .apk / .apks bağlantısı yapıştırıp kur (GitHub Release, F-Droid, GitLab vb.)..."
+            className="deck-input flex-1 min-w-[240px] px-3.5 py-2 text-xs mono-metric"
+          />
+          <button
+            type="submit"
+            disabled={urlBusy || !remoteUrl.trim()}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold disabled:opacity-45 cursor-pointer"
+          >
+            {urlBusy ? "İndiriliyor & Kuruluyor..." : "URL'den İndir & Kur"}
+          </button>
+        </form>
       </div>
 
       {/* Live Store Download Progress Banner */}

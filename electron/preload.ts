@@ -12,9 +12,14 @@ import type {
   DownloadProgressEvent,
   HistoryRecord,
   LanHostResult,
+  LauncherEntry,
   LogEntry,
   PackageInfo,
+  PingDiagnostics,
+  PowerSleepState,
+  RamSweepResult,
   RemoteFileEntry,
+  RunningProcessEntry,
   SnapshotDiffItem,
   SnapshotSummary
 } from "../src/types/ipc";
@@ -30,6 +35,8 @@ const api = {
     ipcRenderer.invoke("window:openFolder", kind),
   pickLocalFile: (filters?: Array<{ name: string; extensions: string[] }>): Promise<string | null> =>
     ipcRenderer.invoke("dialog:pickFile", filters),
+  pickMultiFiles: (filters?: Array<{ name: string; extensions: string[] }>): Promise<string[]> =>
+    ipcRenderer.invoke("dialog:pickMultiFiles", filters),
   pickSavePath: (defaultName: string): Promise<string | null> =>
     ipcRenderer.invoke("dialog:saveFile", defaultName),
 
@@ -68,6 +75,7 @@ const api = {
   // Store & Scrcpy
   getCatalog: (): Promise<{ categories: string[]; items: CatalogItem[] }> => ipcRenderer.invoke("store:getCatalog"),
   installCatalogApp: (itemId: string): Promise<string> => ipcRenderer.invoke("store:installApp", itemId),
+  installFromUrl: (url: string): Promise<string> => ipcRenderer.invoke("store:installUrl", url),
   getScrcpyStatus: (): Promise<{ installed: boolean; path: string | null }> => ipcRenderer.invoke("scrcpy:status"),
   launchScrcpy: (profile: "smooth" | "weak_wifi" | "quality"): Promise<void> => ipcRenderer.invoke("scrcpy:launch", profile),
 
@@ -100,6 +108,15 @@ const api = {
   setOverscan: (l: number, t: number, r: number, b: number): Promise<void> => ipcRenderer.invoke("perf:setOverscan", l, t, r, b),
   listBackgroundApps: (): Promise<BackgroundAppEntry[]> => ipcRenderer.invoke("perf:listBgApps"),
   setBackgroundApp: (pkg: string, allow: boolean): Promise<void> => ipcRenderer.invoke("perf:setBgApp", pkg, allow),
+  listProcesses: (): Promise<RunningProcessEntry[]> => ipcRenderer.invoke("perf:listProcesses"),
+  sweepRam: (): Promise<RamSweepResult> => ipcRenderer.invoke("perf:ramSweep"),
+  listLaunchers: (): Promise<LauncherEntry[]> => ipcRenderer.invoke("launcher:list"),
+  activateCustomLauncher: (pkg: string): Promise<void> => ipcRenderer.invoke("launcher:activateCustom", pkg),
+  restoreStockLauncher: (): Promise<void> => ipcRenderer.invoke("launcher:restoreStock"),
+  getPowerSleep: (): Promise<PowerSleepState> => ipcRenderer.invoke("power:getSleep"),
+  setPowerSleep: (stayAwake: boolean, timeoutMs: number): Promise<void> =>
+    ipcRenderer.invoke("power:setSleep", stayAwake, timeoutMs),
+  pingTv: (): Promise<PingDiagnostics> => ipcRenderer.invoke("net:pingTv"),
 
   // Network & Remote File Manager
   getDefaultSubnet: (): Promise<string> => ipcRenderer.invoke("net:defaultSubnet"),

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  canSafelyDisableStockLauncher,
   parseAdbDevices,
   parseDfData,
   parseDisplayInfo,
   parseGetPropMap,
   parseLsLa,
   parseMemInfo,
+  parseTopProcesses,
   shQuote
 } from "../electron/services/adbEngine";
 import { isValidHostOrTarget, isValidPackageName, sanitizeText } from "../electron/services/sanitize";
@@ -84,5 +86,36 @@ describe("ADB Output Parsers & Sanitizer", () => {
     const masked = sanitizeText("Connected to 192.168.1.88:5555 on device", ["MYSECRET99"]);
     expect(masked).toContain("<yerel-ip>:<port>");
     expect(masked).not.toContain("192.168.1.88");
+  });
+
+  it("parses `ps` RSS memory table and strips kernel/daemon threads", () => {
+    const rawPs = [
+      "PID   USER     RSS    NAME",
+      "2     root     0      [kthreadd]",
+      "410   system   18432  /system/bin/surfaceflinger",
+      "2811  u0_a84   245760 org.xbmc.kodi:service",
+      "3102  u0_a71   131072 com.spocky.projengmenu"
+    ].join("\n");
+
+    const procs = parseTopProcesses(rawPs);
+    expect(procs).toHaveLength(2);
+    expect(procs[0]).toEqual({ pid: 2811, user: "u0_a84", rssKb: 245760, pkg: "org.xbmc.kodi" });
+    expect(procs[1]).toEqual({ pid: 3102, user: "u0_a71", rssKb: 131072, pkg: "com.spocky.projengmenu" });
+  });
+
+  it("enforces stock launcher lockout safety guard before disabling Google TV Launcher", () => {
+    expect(
+      canSafelyDisableStockLauncher([
+        { pkg: "com.google.android.tvlauncher", isStock: true, enabled: true },
+        { pkg: "com.spocky.projengmenu", isStock: false, enabled: false }
+      ])
+    ).toBe(false);
+
+    expect(
+      canSafelyDisableStockLauncher([
+        { pkg: "com.google.android.tvlauncher", isStock: true, enabled: true },
+        { pkg: "com.spocky.projengmenu", isStock: false, enabled: true }
+      ])
+    ).toBe(true);
   });
 });

@@ -9,9 +9,14 @@ import type {
   BackgroundAppEntry,
   ConnectionState,
   DeviceOverview,
+  LauncherEntry,
   LogLevel,
   PackageInfo,
-  RemoteFileEntry
+  PingDiagnostics,
+  PowerSleepState,
+  RamSweepResult,
+  RemoteFileEntry,
+  RunningProcessEntry
 } from "../../src/types/ipc";
 import type { ConfigStore } from "./configStore";
 import { lookupPackageMeta } from "./debloatDb";
@@ -187,6 +192,47 @@ export function parseDisplayInfo(wmSize: string, wmDensity: string, dumpsysDispl
     activeDpi,
     refreshRate: fps || "60 Hz"
   };
+}
+
+export const STOCK_TV_LAUNCHERS = [
+  "com.google.android.tvlauncher",
+  "com.google.android.apps.tv.launcherx",
+  "com.mitv.tvhome",
+  "com.xiaomi.mitv.tvhome"
+];
+
+export const KNOWN_CUSTOM_LAUNCHERS: Record<string, string> = {
+  "com.spocky.projengmenu": "Projectivy Launcher",
+  "me.efdev.flauncher": "FLauncher",
+  "ca.dstudio.atvlauncher.pro": "ATV Launcher Pro",
+  "ca.dstudio.atvlauncher.free": "ATV Launcher",
+  "com.wolf.google.lm": "Wolf Launcher",
+  "com.sweenwolf.wolf": "Wolf Launcher"
+};
+
+export function parseTopProcesses(rawPs: string): Array<{ pid: number; user: string; rssKb: number; pkg: string }> {
+  const out: Array<{ pid: number; user: string; rssKb: number; pkg: string }> = [];
+  for (const line of (rawPs || "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || /^PID\b/i.test(trimmed)) continue;
+    const m = trimmed.match(/^(\d+)\s+(\S+)\s+(\d+)\s+(\S+)$/);
+    if (!m) continue;
+    const pid = Number(m[1]);
+    const user = m[2];
+    const rssKb = Number(m[3]);
+    const procName = m[4];
+    if (rssKb <= 0 || procName.startsWith("[") || procName.startsWith("/")) continue;
+    const basePkg = procName.split(":")[0];
+    if (!isValidPackageName(basePkg)) continue;
+    out.push({ pid, user, rssKb, pkg: basePkg });
+  }
+  return out.sort((a, b) => b.rssKb - a.rssKb);
+}
+
+export function canSafelyDisableStockLauncher(
+  launchers: Array<{ pkg: string; isStock: boolean; enabled: boolean }>
+): boolean {
+  return launchers.some((l) => !l.isStock && l.enabled);
 }
 
 // ---------- ADB Engine Service ----------
@@ -1009,5 +1055,245 @@ export class AdbEngine {
     const args = mode === "normal" ? ["reboot"] : ["reboot", mode];
     await this.runTargetAdb(args, 10000);
     this.connected = false;
+  }
+
+  // ---------- Deck 2.1: Live RAM Process Radar, Launcher Guard, Sleep & Link Quality ----------
+
+  async listRunningProcesses(): Promise<RunningProcessEntry[]> {
+    const script = [
+      "echo '===PS==='",
+      "ps -A -o PID,USER,RSS,NAME 2>/dev/null || ps -o PID,USER,RSS,NAME 2>/dev/null",
+      "echo '===SYS==='",
+      "pm list packages -s --user 0 2>/dev/null"
+    ].join("; ");
+
+    const res = await this.runShell(script, 12000, false);
+    const [psPart, sysPart] = res.stdout.split("===SYS===");
+    const sysSet = new Set(
+      (sysPart || "")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith("package:"))
+        .map((l) => l.slice("package:".length).trim())
+    );
+
+    const cfg = this.configStore.get();
+    const parsed = parseTopProcesses((psPart || "").replace("===PS===", ""));
+
+    return parsed.slice(0, 60).map((row) => {
+      const meta = lookupPackageMeta(row.pkg);
+      const isSystem = sysSet.has(row.pkg);
+      const isProtected = cfg.protectedPackages.includes(row.pkg) || meta.category === "dokunma";
+      return {
+        pid: row.pid,
+        user: row.user,
+        rssMb: Math.max(1, Math.round(row.rssKb / 1024)),
+        pkg: row.pkg,
+        name: cfg.customLabels[row.pkg] || meta.name,
+        isSystem,
+        isProtected
+      };
+    });
+  }
+
+  async sweepBackgroundRam(): Promise<RamSweepResult> {
+    const beforeMemRes = await this.runShell("cat /proc/meminfo", 6000, false);
+    const beforeMem = parseMemInfo(beforeMemRes.stdout);
+
+    const procs = await this.listRunningProcesses();
+    const launchers = await this.getLauncherState().catch(() => [] as LauncherEntry[]);
+    const activeLauncherSet = new Set(launchers.filter((l) => l.enabled).map((l) => l.pkg));
+
+    const killTargets = Array.from(
+      new Set(
+        procs
+          .filter((p) => !p.isSystem && !p.isProtected && !activeLauncherSet.has(p.pkg))
+          .map((p) => p.pkg)
+      )
+    );
+
+    for (const pkg of killTargets) {
+      await this.runShell(`am force-stop ${shQuote(pkg)}`, 5000, false).catch(() => null);
+    }
+    await this.runShell("am kill-all 2>/dev/null", 6000, false).catch(() => null);
+
+    const afterMemRes = await this.runShell("cat /proc/meminfo", 6000, false);
+    const afterMem = parseMemInfo(afterMemRes.stdout);
+    const freedMb = Math.max(0, beforeMem.usedMb - afterMem.usedMb);
+
+    this.configStore.addHistory({
+      target: this.target,
+      action: "RAM Turbo Süpürme",
+      detail: `${killTargets.length} arka plan uygulaması durduruldu (+${freedMb} MB boşaltıldı)`,
+      ok: true
+    });
+
+    return {
+      stoppedCount: killTargets.length,
+      freedMb,
+      beforeUsedMb: beforeMem.usedMb,
+      afterUsedMb: afterMem.usedMb
+    };
+  }
+
+  async getLauncherState(): Promise<LauncherEntry[]> {
+    const script = [
+      "echo '===ALL==='; pm list packages --user 0",
+      "echo '===DIS==='; pm list packages -d --user 0",
+      "echo '===HOME==='; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null",
+      "echo '===QUERY==='; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null"
+    ].join("; ");
+
+    const res = await this.runShell(script, 12000, false);
+    const sections: Record<string, string> = {};
+    let cur = "";
+    for (const line of res.stdout.split(/\r?\n/)) {
+      const m = line.trim().match(/^===([A-Z]+)===$/);
+      if (m) {
+        cur = m[1];
+        sections[cur] = "";
+      } else if (cur) {
+        sections[cur] += line + "\n";
+      }
+    }
+
+    const extractPkgs = (txt: string) =>
+      new Set(
+        txt
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l.startsWith("package:"))
+          .map((l) => l.slice("package:".length).trim())
+      );
+
+    const allSet = extractPkgs(sections.ALL || "");
+    const disSet = extractPkgs(sections.DIS || "");
+
+    const candidatePkgs = new Set<string>();
+    for (const st of STOCK_TV_LAUNCHERS) {
+      if (allSet.has(st) || disSet.has(st)) candidatePkgs.add(st);
+    }
+    for (const cu of Object.keys(KNOWN_CUSTOM_LAUNCHERS)) {
+      if (allSet.has(cu) || disSet.has(cu)) candidatePkgs.add(cu);
+    }
+    for (const line of (sections.QUERY || "").split(/\r?\n/)) {
+      const m = line.trim().match(/^([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)\//);
+      if (m && isValidPackageName(m[1]) && !m[1].includes("settings")) {
+        candidatePkgs.add(m[1]);
+      }
+    }
+
+    let currentHomePkg = "";
+    for (const line of (sections.HOME || "").split(/\r?\n/)) {
+      const m = line.trim().match(/^([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)\//);
+      if (m) currentHomePkg = m[1];
+    }
+
+    const out: LauncherEntry[] = [];
+    for (const pkg of candidatePkgs) {
+      const isStock = STOCK_TV_LAUNCHERS.includes(pkg);
+      const enabled = allSet.has(pkg) && !disSet.has(pkg);
+      const meta = lookupPackageMeta(pkg);
+      out.push({
+        pkg,
+        name: KNOWN_CUSTOM_LAUNCHERS[pkg] || meta.name,
+        isStock,
+        enabled,
+        isDefault: pkg === currentHomePkg || (!currentHomePkg && enabled && !isStock)
+      });
+    }
+
+    return out.sort((a, b) => Number(a.isStock) - Number(b.isStock));
+  }
+
+  async activateCustomLauncher(targetPkg: string): Promise<void> {
+    if (!isValidPackageName(targetPkg)) throw new Error("Geçersiz başlatıcı paketi.");
+    await this.runShell(`pm enable ${shQuote(targetPkg)}`, 8000);
+
+    const current = await this.getLauncherState();
+    if (!canSafelyDisableStockLauncher(current)) {
+      throw new Error(
+        "Güvenlik Kilidi: Cihazda etkin bir alternatif başlatıcı doğrulanamadığı için stok başlatıcı devre dışı bırakılmadı."
+      );
+    }
+
+    for (const stockPkg of STOCK_TV_LAUNCHERS) {
+      if (stockPkg === targetPkg) continue;
+      if (current.some((x) => x.pkg === stockPkg && x.enabled)) {
+        await this.runShell(`pm disable-user --user 0 ${shQuote(stockPkg)}`, 8000).catch(() => null);
+      }
+    }
+
+    await this.sendKeyEvent(3); // KEYCODE_HOME
+    this.configStore.addHistory({
+      target: this.target,
+      action: "Özel Başlatıcı Etkinleştirildi",
+      pkg: targetPkg,
+      detail: `${targetPkg} varsayılan ana ekran yapıldı`,
+      ok: true
+    });
+  }
+
+  async restoreStockLauncher(): Promise<void> {
+    for (const stockPkg of STOCK_TV_LAUNCHERS) {
+      await this.runShell(
+        `cmd package install-existing --user 0 ${shQuote(stockPkg)} 2>/dev/null; pm enable ${shQuote(stockPkg)} 2>/dev/null`,
+        8000,
+        false
+      ).catch(() => null);
+    }
+    await this.sendKeyEvent(3);
+    this.configStore.addHistory({
+      target: this.target,
+      action: "Stok Google TV Başlatıcı Geri Yüklendi",
+      detail: "Orijinal TV ana ekran başlatıcısı yeniden etkinleştirildi",
+      ok: true
+    });
+  }
+
+  async getPowerSleepState(): Promise<PowerSleepState> {
+    const res = await this.runShell(
+      "settings get global stay_on_while_plugged_in; settings get system screen_off_timeout",
+      6000,
+      false
+    );
+    const lines = res.stdout.split(/\r?\n/).map((s) => s.trim());
+    const stayVal = Number(lines[0] || "0");
+    const timeoutVal = Number(lines[1] || "1800000");
+    return {
+      stayAwake: stayVal > 0,
+      screenOffTimeoutMs: Number.isNaN(timeoutVal) || timeoutVal <= 0 ? 1800000 : timeoutVal
+    };
+  }
+
+  async setPowerSleepState(stayAwake: boolean, timeoutMs: number): Promise<void> {
+    const cleanTimeout = Math.max(60000, Math.min(86400000, Math.round(timeoutMs)));
+    const stayCmd = stayAwake ? "svc power stayon true" : "svc power stayon false";
+    await this.runShell(`${stayCmd}; settings put system screen_off_timeout ${cleanTimeout}`, 8000);
+    this.configStore.addHistory({
+      target: this.target,
+      action: "Uyku & Uyanık Kalma Ayarı",
+      detail: `Uyanık Tut: ${stayAwake ? "Açık" : "Kapalı"} · Zaman Aşımı: ${Math.round(cleanTimeout / 60000)} dk`,
+      ok: true
+    });
+  }
+
+  async measureLinkQuality(): Promise<PingDiagnostics> {
+    if (!this.connected || !this.target) {
+      return { host: "-", reachable: false, adbRttMs: null };
+    }
+    const t0 = Date.now();
+    try {
+      const res = await this.runShell("echo mibox_pong", 5000, false);
+      const rtt = Date.now() - t0;
+      const ok = res.code === 0 && res.stdout.includes("mibox_pong");
+      return {
+        host: this.target,
+        reachable: ok,
+        adbRttMs: ok ? rtt : null
+      };
+    } catch {
+      return { host: this.target, reachable: false, adbRttMs: null };
+    }
   }
 }

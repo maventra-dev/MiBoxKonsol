@@ -7,6 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ClipboardPaste,
+  Clock,
   Cpu,
   ExternalLink,
   Flame,
@@ -14,6 +16,7 @@ import {
   HardDrive,
   Home,
   Keyboard,
+  Layers,
   Menu,
   MonitorPlay,
   Moon,
@@ -23,19 +26,23 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  Settings,
   ShieldCheck,
   SkipBack,
   SkipForward,
   Sparkles,
+  Subtitles,
   Sun,
   Trash2,
   Tv,
   Video,
   Volume2,
   VolumeX,
-  Wifi
+  Wifi,
+  Zap
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
+import type { PowerSleepState } from "../../types/ipc";
 
 const QUICK_LAUNCHERS: Array<{ label: string; pkg: string; accent: string }> = [
   { label: "SmartTube", pkg: "com.liskovsoft.smarttubetv.beta", accent: "text-rose-400 border-rose-500/25" },
@@ -92,10 +99,15 @@ export const CockpitStage: React.FC = () => {
 
   // Volume, Beam & Turbo Deck state
   const [vol, setVol] = useState<{ current: number; max: number }>({ current: 8, max: 15 });
+  const [extraPadOpen, setExtraPadOpen] = useState(false);
   const [beamInput, setBeamInput] = useState("");
   const [beamBusy, setBeamBusy] = useState(false);
   const [deckBusy, setDeckBusy] = useState<string | null>(null);
   const [rebootMenu, setRebootMenu] = useState(false);
+  const [sleepState, setSleepState] = useState<PowerSleepState>({
+    stayAwake: false,
+    screenOffTimeoutMs: 1800000
+  });
 
   // Pointer gesture tracking on TV canvas
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -153,6 +165,10 @@ export const CockpitStage: React.FC = () => {
     void window.mibox
       .getVolume()
       .then((v) => setVol(v))
+      .catch(() => undefined);
+    void window.mibox
+      .getPowerSleep()
+      .then((s) => setSleepState(s))
       .catch(() => undefined);
   }, [connection.connected, grabFrame]);
 
@@ -353,6 +369,62 @@ export const CockpitStage: React.FC = () => {
       notify("error", err instanceof Error ? err.message : String(err));
     } finally {
       setDeckBusy(null);
+    }
+  };
+
+  const handleRamSweep = async () => {
+    if (!connection.connected) return setConnectModalOpen(true);
+    setDeckBusy("ramsweep");
+    try {
+      const res = await window.mibox.sweepRam();
+      await refreshOverview();
+      notify(
+        "success",
+        `RAM Süpürüldü: ${res.stoppedCount} arka plan süreci kapatıldı (+${res.freedMb} MB boşaltıldı)`
+      );
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeckBusy(null);
+    }
+  };
+
+  const handleSetSleepPreset = async (stayAwake: boolean, timeoutMs: number, label: string) => {
+    if (!connection.connected) return setConnectModalOpen(true);
+    setDeckBusy("sleep");
+    try {
+      await window.mibox.setPowerSleep(stayAwake, timeoutMs);
+      setSleepState({ stayAwake, screenOffTimeoutMs: timeoutMs });
+      notify("success", `Ekran uyku modu: ${label}`);
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeckBusy(null);
+    }
+  };
+
+  const handlePasteAndBeam = async () => {
+    try {
+      const clip = (await navigator.clipboard.readText()).trim();
+      if (!clip) {
+        notify("info", "Panoda gönderilecek metin bulunamadı");
+        return;
+      }
+      setBeamInput(clip);
+      if (!connection.connected) return setConnectModalOpen(true);
+      setBeamBusy(true);
+      if (/^https?:\/\//i.test(clip)) {
+        await window.mibox.openUrlOnTv(clip);
+        notify("success", "Panodaki bağlantı TV ekranında açıldı");
+      } else {
+        await window.mibox.sendText(clip);
+        notify("success", "Panodaki metin TV'ye ışınlandı");
+      }
+      setBeamInput("");
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBeamBusy(false);
     }
   };
 
@@ -574,6 +646,107 @@ export const CockpitStage: React.FC = () => {
               onChange={(e) => void handleVolumeSlider(Number(e.target.value))}
               className="w-full accent-emerald-500 h-1.5 cursor-pointer"
             />
+          </div>
+
+          {/* Expandable Pro TV Keys (Color Teletext + Channel + Subtitles + Settings) */}
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setExtraPadOpen((v) => !v)}
+              className="w-full deck-module deck-module-interactive px-3 py-1.5 rounded-xl flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider cursor-pointer"
+              style={{ color: "var(--ink-2)" }}
+            >
+              <span>TV Renk, Kanal & Altyazı Tuşları</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${extraPadOpen ? "rotate-180" : ""}`} />
+            </button>
+
+            {extraPadOpen && (
+              <div className="deck-module p-2.5 rounded-2xl space-y-2">
+                {/* 4 Broadcast Color Buttons */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(183)}
+                    className="h-6 rounded-lg bg-rose-600 hover:bg-rose-500 text-[10px] font-black text-white cursor-pointer"
+                    title="Kırmızı Tuş (PROG_RED)"
+                  >
+                    R
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(184)}
+                    className="h-6 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[10px] font-black text-white cursor-pointer"
+                    title="Yeşil Tuş (PROG_GREEN)"
+                  >
+                    G
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(185)}
+                    className="h-6 rounded-lg bg-amber-500 hover:bg-amber-400 text-[10px] font-black text-zinc-950 cursor-pointer"
+                    title="Sarı Tuş (PROG_YELLOW)"
+                  >
+                    Y
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(186)}
+                    className="h-6 rounded-lg bg-sky-600 hover:bg-sky-500 text-[10px] font-black text-white cursor-pointer"
+                    title="Mavi Tuş (PROG_BLUE)"
+                  >
+                    B
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(166)}
+                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 cursor-pointer"
+                  >
+                    KANAL +
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(167)}
+                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 cursor-pointer"
+                  >
+                    KANAL -
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(175)}
+                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Subtitles className="w-3 h-3 text-orange-500" />
+                    Altyazı
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(176)}
+                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Settings className="w-3 h-3 text-emerald-500" />
+                    TV Ayarları
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(222)}
+                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 cursor-pointer"
+                  >
+                    Ses İzi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pressKey(187)}
+                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Layers className="w-3 h-3" />
+                    Son Açılanlar
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Dedicated App Hotkeys */}
@@ -804,6 +977,16 @@ export const CockpitStage: React.FC = () => {
             className="deck-input flex-1 px-3.5 py-2 text-xs font-medium"
           />
           <button
+            type="button"
+            disabled={beamBusy}
+            onClick={() => void handlePasteAndBeam()}
+            title="Bilgisayar panosundaki metni/linki doğrudan TV'ye gönder"
+            className="deck-module deck-module-interactive px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <ClipboardPaste className="w-3.5 h-3.5 text-emerald-500" />
+            Panodan Gönder
+          </button>
+          <button
             type="submit"
             disabled={beamBusy || !beamInput.trim()}
             className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold flex items-center gap-1.5 disabled:opacity-45 transition cursor-pointer"
@@ -955,8 +1138,74 @@ export const CockpitStage: React.FC = () => {
             </div>
           </div>
 
+          {/* Stay-Awake & Sleep Timeout Switch */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold">
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-emerald-500" />
+                Ekran Uyku Zamanlayıcı
+              </span>
+              <span className="mono-metric text-[10px]" style={{ color: "var(--ink-3)" }}>
+                {sleepState.stayAwake
+                  ? "Uyanık"
+                  : `${Math.round(sleepState.screenOffTimeoutMs / 60000)} dk`}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-xl" style={{ backgroundColor: "var(--field)" }}>
+              {(
+                [
+                  { label: "15 dk", stay: false, ms: 900000 },
+                  { label: "30 dk", stay: false, ms: 1800000 },
+                  { label: "1 Saat", stay: false, ms: 3600000 },
+                  { label: "UYANIK", stay: true, ms: 3600000 }
+                ] as const
+              ).map((preset) => {
+                const active = preset.stay
+                  ? sleepState.stayAwake
+                  : !sleepState.stayAwake && sleepState.screenOffTimeoutMs === preset.ms;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    disabled={deckBusy !== null}
+                    onClick={() => void handleSetSleepPreset(preset.stay, preset.ms, preset.label)}
+                    className={`py-1.5 rounded-lg text-[10px] font-extrabold mono-metric transition cursor-pointer ${
+                      active
+                        ? "bg-emerald-600 text-white shadow"
+                        : "hover:bg-zinc-500/15 opacity-75"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* 1-Tap Hardware Deck Actions */}
           <div className="space-y-2 pt-1">
+            <button
+              type="button"
+              disabled={deckBusy !== null}
+              onClick={() => void handleRamSweep()}
+              className="w-full deck-module deck-module-interactive p-2.5 rounded-xl flex items-center justify-between border border-emerald-500/30 cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                  <Zap className="w-4 h-4" />
+                </div>
+                <div className="text-left">
+                  <div className="text-xs font-extrabold">RAM Turbo Süpürge</div>
+                  <div className="text-[10px]" style={{ color: "var(--ink-3)" }}>
+                    Arka plan uygulamalarını kapatıp belleği boşaltır
+                  </div>
+                </div>
+              </div>
+              <span className="mono-metric text-[10px] font-bold text-emerald-500">
+                {deckBusy === "ramsweep" ? "..." : "BAŞLAT"}
+              </span>
+            </button>
+
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"

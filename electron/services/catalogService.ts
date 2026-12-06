@@ -338,3 +338,50 @@ export async function downloadCatalogApk(
     throw err;
   }
 }
+
+export async function downloadCustomUrlPackage(
+  rawUrl: string,
+  onProgress: (ev: DownloadProgressEvent) => void
+): Promise<string> {
+  const cleanUrl = rawUrl.trim();
+  const parsed = new URL(cleanUrl);
+  if (parsed.protocol !== "https:") {
+    throw new Error("Güvenlik nedeniyle yalnızca HTTPS adreslerinden paket indirilebilir.");
+  }
+
+  ensureStorageDirs();
+  const urlPathLower = parsed.pathname.toLowerCase();
+  const ext = [".apks", ".xapk", ".apkm", ".zip"].find((e) => urlPathLower.endsWith(e)) || ".apk";
+  const baseLabel = path.basename(parsed.pathname) || `uzak-paket${ext}`;
+  const partPath = path.join(DOWNLOAD_DIR, `url-${Date.now()}${ext}.part`);
+  const finalPath = partPath.slice(0, -5);
+
+  try {
+    await fetchHttpsWithRedirects(cleanUrl, partPath, (downloaded, total) => {
+      onProgress({
+        taskId: "custom-url",
+        label: baseLabel,
+        downloadedBytes: downloaded,
+        totalBytes: total,
+        percent: total > 0 ? Math.round((downloaded / total) * 100) : 50
+      });
+    });
+
+    // Verify downloaded file is a valid APK or Split-APK ZIP archive
+    const zip = new AdmZip(partPath);
+    const entries = zip.getEntries();
+    const hasManifest = entries.some((e) => e.entryName === "AndroidManifest.xml" && e.header.size > 0);
+    const hasSplitApks = entries.some((e) => !e.isDirectory && e.entryName.toLowerCase().endsWith(".apk"));
+    if (!hasManifest && !hasSplitApks) {
+      throw new Error("İndirilen bağlantı geçerli bir APK veya Split-APK paketi içermiyor.");
+    }
+
+    fs.renameSync(partPath, finalPath);
+    return finalPath;
+  } catch (err) {
+    if (fs.existsSync(partPath)) {
+      try { fs.unlinkSync(partPath); } catch { /* ignore */ }
+    }
+    throw err;
+  }
+}

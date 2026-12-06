@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   FolderOpen,
   History,
+  Home,
   Lock,
   Play,
   Plus,
@@ -26,12 +27,13 @@ import { useApp } from "../../context/AppContext";
 import type {
   DebloatCategory,
   DebloatProfile,
+  LauncherEntry,
   PackageInfo,
   SnapshotDiffItem,
   SnapshotSummary
 } from "../../types/ipc";
 
-type StudioSubMode = "grid" | "debloat" | "snapshots";
+type StudioSubMode = "grid" | "debloat" | "launchers" | "snapshots";
 type GridFilter = "all" | "user" | "system" | "disabled" | DebloatCategory;
 
 const CATEGORY_META: Record<
@@ -66,7 +68,7 @@ const CATEGORY_META: Record<
 };
 
 export const AppStudioStage: React.FC = () => {
-  const { connection, setConnectModalOpen, notify } = useApp();
+  const { connection, setConnectModalOpen, setActiveTab, notify } = useApp();
 
   const [subMode, setSubMode] = useState<StudioSubMode>("grid");
   const [packages, setPackages] = useState<PackageInfo[]>([]);
@@ -82,7 +84,8 @@ export const AppStudioStage: React.FC = () => {
   const [favPkg, setFavPkg] = useState("");
   const [favName, setFavName] = useState("");
 
-  // Snapshots state
+  // Snapshots & Launchers state
+  const [launchers, setLaunchers] = useState<LauncherEntry[]>([]);
   const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([]);
   const [snapLabel, setSnapLabel] = useState("");
   const [activeSnapFile, setActiveSnapFile] = useState<string | null>(null);
@@ -98,10 +101,15 @@ export const AppStudioStage: React.FC = () => {
       setProfiles(meta.profiles);
       setSnapshots(snaps);
       if (connection.connected) {
-        const list = await window.mibox.listPackages();
+        const [list, lnch] = await Promise.all([
+          window.mibox.listPackages(),
+          window.mibox.listLaunchers().catch(() => [] as LauncherEntry[])
+        ]);
         setPackages(list);
+        setLaunchers(lnch);
       } else {
         setPackages([]);
+        setLaunchers([]);
       }
     } catch (err) {
       notify("error", err instanceof Error ? err.message : String(err));
@@ -276,6 +284,7 @@ export const AppStudioStage: React.FC = () => {
             [
               { id: "grid", label: "Uygulama Izgarası" },
               { id: "debloat", label: "Debloat Kartuşları & Röntgen" },
+              { id: "launchers", label: "Ana Ekran Başlatıcı" },
               { id: "snapshots", label: `Zaman Kapsülü (${snapshots.length})` }
             ] as const
           ).map((tab) => (
@@ -298,7 +307,7 @@ export const AppStudioStage: React.FC = () => {
           ))}
         </div>
 
-        {subMode !== "snapshots" && (
+        {subMode !== "snapshots" && subMode !== "launchers" && (
           <div className="flex flex-wrap items-center gap-2 flex-1 max-w-xl justify-end">
             <div className="relative flex-1 min-w-[210px]">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
@@ -377,8 +386,139 @@ export const AppStudioStage: React.FC = () => {
         </div>
       )}
 
-      {/* SNAPSHOTS TIME CAPSULE VIEW */}
-      {subMode === "snapshots" ? (
+      {/* CUSTOM LAUNCHER MANAGER VIEW */}
+      {subMode === "launchers" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 deck-panel p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold flex items-center gap-2">
+                  <Home className="w-4 h-4 text-orange-500" />
+                  Reklamsız Ana Ekran Başlatıcı (Launcher) Yöneticisi
+                </h3>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: "var(--ink-2)" }}>
+                  Google TV / Android TV stok başlatıcısındaki tam ekran sponsorlu reklamları dondurup Projectivy veya FLauncher gibi hafif başlatıcıları güvenli kilit kontrolüyle varsayılan yapar.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadStudioData()}
+                className="deck-module deck-module-interactive p-2 rounded-xl cursor-pointer"
+                title="Yenile"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-emerald-500" : ""}`} />
+              </button>
+            </div>
+
+            {!connection.connected ? (
+              <div className="deck-module p-8 text-center space-y-3">
+                <div className="text-xs font-bold">Başlatıcıları tespit etmek için Mi Box cihazınıza bağlanın.</div>
+                <button
+                  type="button"
+                  onClick={() => setConnectModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-orange-500 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  Cihaz Bağla
+                </button>
+              </div>
+            ) : launchers.length === 0 ? (
+              <div className="deck-module p-8 text-center text-xs" style={{ color: "var(--ink-3)" }}>
+                Cihaz üzerinde başlatıcı paketi okunamadı.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {launchers.map((ln) => (
+                  <div key={ln.pkg} className="deck-module p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold">{ln.name}</span>
+                        <span
+                          className={`mono-metric text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            ln.isStock ? "bg-zinc-500/20 text-zinc-300" : "bg-emerald-500/15 text-emerald-500"
+                          }`}
+                        >
+                          {ln.isStock ? "STOK BAŞLATICI" : "ÖZEL BAŞLATICI"}
+                        </span>
+                        {ln.isDefault && (
+                          <span className="mono-metric text-[10px] px-2 py-0.5 rounded-full bg-orange-500 text-white font-bold">
+                            VARSAYILAN
+                          </span>
+                        )}
+                      </div>
+                      <div className="mono-metric text-[11px]" style={{ color: "var(--ink-3)" }}>
+                        {ln.pkg} · {ln.enabled ? "Etkin" : "Dondurulmuş"}
+                      </div>
+                    </div>
+
+                    {!ln.isStock && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={async () => {
+                          setBusyAction(`ln-${ln.pkg}`);
+                          try {
+                            await window.mibox.activateCustomLauncher(ln.pkg);
+                            await loadStudioData();
+                            notify("success", `${ln.name} varsayılan TV ana ekranı yapıldı!`);
+                          } catch (err) {
+                            notify("error", err instanceof Error ? err.message : String(err));
+                          } finally {
+                            setBusyAction(null);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer"
+                      >
+                        Varsayılan Ana Ekran Yap
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 deck-panel p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-emerald-500 text-xs font-extrabold">
+                <ShieldCheck className="w-4 h-4" />
+                Siyah Ekran Koruma Kilidi Aktif
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: "var(--ink-2)" }}>
+                MiBox Konsol, TV'nizde en az bir çalışır özel başlatıcı (Projectivy, FLauncher, ATV Launcher vb.) kurulu ve etkin olduğunu doğrulamadan stok Google TV başlatıcısını asla devre dışı bırakmaz.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("discover")}
+                className="w-full deck-module deck-module-interactive p-3 text-left flex items-center justify-between text-xs font-extrabold text-orange-500 cursor-pointer"
+              >
+                <span>Mağazadan Projectivy / FLauncher Kur</span>
+                <span>→</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              disabled={!connection.connected || busyAction !== null}
+              onClick={async () => {
+                setBusyAction("ln-restore");
+                try {
+                  await window.mibox.restoreStockLauncher();
+                  await loadStudioData();
+                  notify("success", "Stok Google TV / Android TV başlatıcısı geri yüklendi");
+                } catch (err) {
+                  notify("error", err instanceof Error ? err.message : String(err));
+                } finally {
+                  setBusyAction(null);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-orange-500" />
+              Orijinal Stok TV Başlatıcısına Geri Dön
+            </button>
+          </div>
+        </div>
+      ) : subMode === "snapshots" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-5 deck-panel p-4 space-y-4">
             <div className="flex items-center justify-between">

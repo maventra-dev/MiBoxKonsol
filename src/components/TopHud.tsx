@@ -1,6 +1,6 @@
 // src/components/TopHud.tsx — Industrial Minimalist Top Telemetry HUD & Device Capsule
-import React from "react";
-import { Activity, Command, Minus, Moon, Radio, Square, Sun, Terminal, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Activity, Command, Minus, Moon, Radio, Square, Sun, X, Zap } from "lucide-react";
 import { useApp } from "../context/AppContext";
 
 export const TopHud: React.FC = () => {
@@ -15,6 +15,30 @@ export const TopHud: React.FC = () => {
     setLogDrawerOpen,
     logs
   } = useApp();
+
+  const [rttMs, setRttMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!connection.connected) {
+      setRttMs(null);
+      return;
+    }
+    let cancelled = false;
+    const measure = () => {
+      void window.mibox
+        ?.pingTv()
+        .then((res) => {
+          if (!cancelled) setRttMs(res.adbRttMs);
+        })
+        .catch(() => undefined);
+    };
+    measure();
+    const timer = window.setInterval(measure, 20000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [connection.connected]);
 
   return (
     <header
@@ -34,7 +58,7 @@ export const TopHud: React.FC = () => {
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-sm tracking-tight uppercase">MIBOX</span>
               <span className="mono-metric text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-500">
-                DECK 2.0
+                DECK 2.1
               </span>
             </div>
           </div>
@@ -62,6 +86,15 @@ export const TopHud: React.FC = () => {
               <>
                 <span>·</span>
                 <span className="text-orange-400 font-semibold">{overview.temperatureC}°C</span>
+              </>
+            )}
+            {rttMs != null && (
+              <>
+                <span>·</span>
+                <span className="flex items-center gap-0.5 text-emerald-500 font-semibold" title="Canlı ADB Gecikmesi">
+                  <Zap className="w-3 h-3" />
+                  {rttMs}ms
+                </span>
               </>
             )}
           </div>
