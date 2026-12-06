@@ -49,6 +49,7 @@ function safeListen<T>(eventName: string, cb: (payload: T) => void): () => void 
 
 export const tauriMiboxBridge = {
   // Window & OS Shell
+  notifyFrontendReady: (): Promise<void> => invoke("frontend_ready"),
   getPathForFile: (file: File): string => (file as unknown as { path?: string }).path || file.name,
   startWindowDrag: async (): Promise<void> => {
     await getCurrentWebviewWindow().startDragging();

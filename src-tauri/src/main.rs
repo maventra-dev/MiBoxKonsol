@@ -39,7 +39,7 @@ use std::time::Duration;
 use stream_service::StreamService;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-const APP_VERSION: &str = "3.0.0";
+const APP_VERSION: &str = "3.0.1";
 const MAX_LOGS: usize = 1500;
 
 struct AppState {
@@ -48,6 +48,7 @@ struct AppState {
     stream: Arc<StreamService>,
     logs: Arc<Mutex<Vec<LogEntry>>>,
     app_handle: Arc<Mutex<Option<AppHandle>>>,
+    is_selftest: bool,
 }
 
 fn push_log_entry(
@@ -158,6 +159,20 @@ async fn dialog_save_file(default_name: String) -> Option<String> {
     .await
     .ok()
     .flatten()
+}
+
+#[tauri::command]
+fn frontend_ready(app: AppHandle, state: State<'_, AppState>) {
+    if state.is_selftest {
+        let marker = env::current_dir()
+            .unwrap_or_else(|_| std::path::PathBuf::from("."))
+            .join("mibox-selftest-ok.txt");
+        let _ = fs::write(marker, "SELFTEST_OK\n");
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            app.exit(0);
+        });
+    }
 }
 
 #[tauri::command]
@@ -833,6 +848,7 @@ fn main() {
         stream,
         logs,
         app_handle: app_handle_slot.clone(),
+        is_selftest,
     };
 
     tauri::Builder::default()
@@ -845,14 +861,11 @@ fn main() {
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.hide();
                 }
-                let marker = env::current_dir()
-                    .unwrap_or_else(|_| std::path::PathBuf::from("."))
-                    .join("mibox-selftest-ok.txt");
-                let _ = fs::write(marker, "SELFTEST_OK\n");
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(350)).await;
-                    handle.exit(0);
+                    // Fail if WebView2 + React fails to boot and invoke `frontend_ready` within 15s
+                    tokio::time::sleep(Duration::from_secs(15)).await;
+                    handle.exit(1);
                 });
             } else {
                 let handle = app.handle().clone();
@@ -874,6 +887,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            frontend_ready,
             dialog_pick_file,
             dialog_pick_multi_files,
             dialog_save_file,

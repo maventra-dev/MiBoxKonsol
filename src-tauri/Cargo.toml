@@ -1,6 +1,6 @@
 [package]
 name = "mibox-konsol"
-version = "3.0.0"
+version = "3.0.1"
 description = "MiBox Konsol — Native Tauri v2 + Rust Spatial Hardware Deck for Android TV & Xiaomi Mi Box"
 authors = ["maventra-dev"]
 license = "MIT"
@@ -9,6 +9,10 @@ edition = "2021"
 [[bin]]
 name = "MiBoxKonsol"
 path = "src/main.rs"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

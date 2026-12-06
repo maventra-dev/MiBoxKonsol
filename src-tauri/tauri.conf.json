@@ -1,11 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MiBox Konsol",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "identifier": "dev.maventra.miboxkonsol",
   "build": {
-    "beforeDevCommand": "npm run dev:renderer",
-    "devUrl": "http://localhost:5173",
     "beforeBuildCommand": "npm run build:renderer",
     "frontendDist": "../dist"
   },

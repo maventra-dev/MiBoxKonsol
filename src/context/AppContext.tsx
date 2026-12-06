@@ -117,6 +117,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!window.mibox) return;
+    void window.mibox.notifyFrontendReady?.().catch(() => undefined);
 
     void window.mibox.getConfig().then((cfg) => {
       setConfig(cfg);
