@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Unit tests (Vitest)
+        run: npm test
+
+      - name: Build Renderer & Electron Main
+        run: npm run build
+
+      - name: Smoke test (--version & --selftest)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          npx electron . --version
+          npx electron . --selftest
+          if (-not (Test-Path "mibox-selftest-ok.txt")) {
+            throw "mibox-selftest-ok.txt bulunamadı."
+          }
+          $txt = (Get-Content "mibox-selftest-ok.txt" -Raw).Trim()
+          if ($txt -ne "SELFTEST_OK") {
+            throw "Beklenmeyen selftest çıktısı: $txt"
+          }

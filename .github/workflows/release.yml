@@ -1,0 +1,135 @@
+name: Release
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify version matches tag
+        shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pkg = Get-Content "package.json" -Raw | ConvertFrom-Json
+          $ver = $pkg.version
+          "MIBOX_VERSION=$ver" >> $env:GITHUB_ENV
+          "MIBOX_TAG=$env:REF_NAME" >> $env:GITHUB_ENV
+          if ($env:EVENT_NAME -eq "push" -and $env:REF_NAME -ne "v$ver") {
+            throw "Etiket ($env:REF_NAME) package.json sürümüyle (v$ver) eşleşmiyor."
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Download & SHA-256 verify official Google ADB (Platform-Tools 37.0.1)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $archive = Join-Path $env:RUNNER_TEMP "platform-tools_r37.0.1-win.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "mibox-platform-tools"
+          $url = "https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip"
+          $expectedSha256 = "45f4d63113e895ebde0c90f194099a4676b6ac653bd28d54314a9e022bbc1a99"
+
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) {
+            throw "Platform-Tools SHA-256 doğrulaması başarısız!"
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          if (-not (Test-Path (Join-Path $extract "platform-tools\adb.exe"))) {
+            throw "Arşivde adb.exe bulunamadı!"
+          }
+
+      - name: Build Windows x64 Desktop Application
+        run: npm run pack:dir
+
+      - name: Bundle verified ADB into unpacked distribution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $adbSrc = Join-Path $env:RUNNER_TEMP "mibox-platform-tools\platform-tools"
+          $resDest = "release\win-unpacked\resources\platform-tools"
+          New-Item -ItemType Directory -Force -Path $resDest | Out-Null
+          Copy-Item (Join-Path $adbSrc "*") -Destination $resDest -Recurse -Force
+
+      - name: Smoke test packaged MiBoxKonsol.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $distDir = (Resolve-Path "release\win-unpacked").Path
+          $exe = Join-Path $distDir "MiBoxKonsol.exe"
+          $reportFile = Join-Path $env:RUNNER_TEMP "version-check.txt"
+
+          $p1 = Start-Process -FilePath $exe -ArgumentList "--version", "--report-file", $reportFile -Wait -PassThru
+          if ($p1.ExitCode -ne 0) { throw "--version çıkış kodu: $($p1.ExitCode)" }
+          $vText = (Get-Content $reportFile -Raw).Trim()
+          if ($vText -notmatch [regex]::Escape("v$env:MIBOX_VERSION")) {
+            throw "Beklenmeyen sürüm çıktısı: $vText"
+          }
+
+          $p2 = Start-Process -FilePath $exe -ArgumentList "--selftest" -WorkingDirectory $distDir -Wait -PassThru
+          if ($p2.ExitCode -ne 0) { throw "--selftest çıkış kodu: $($p2.ExitCode)" }
+          $selftestFile = Join-Path $distDir "mibox-selftest-ok.txt"
+          if (-not (Test-Path $selftestFile)) { throw "Selftest onay dosyası oluşmadı." }
+          Remove-Item $selftestFile -Force
+
+      - name: Create Portable ZIP & SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Rename-Item "release\win-unpacked" "MiBoxKonsol"
+          $zipName = "MiBoxKonsol-$env:MIBOX_VERSION-win64-portable.zip"
+          Compress-Archive -Path "release\MiBoxKonsol" -DestinationPath $zipName -CompressionLevel Optimal -Force
+          $hash = (Get-FileHash -LiteralPath $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zipName" | Set-Content -LiteralPath "SHA256SUMS.txt" -Encoding ASCII
+          Get-Content "SHA256SUMS.txt"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiBoxKonsol-${{ github.ref_name }}-win64
+          path: |
+            MiBoxKonsol-*-win64-portable.zip
+            SHA256SUMS.txt
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:MIBOX_TAG" `
+            "MiBoxKonsol-$env:MIBOX_VERSION-win64-portable.zip" `
+            "SHA256SUMS.txt" `
+            --title "MiBox Konsol v$env:MIBOX_VERSION" `
+            --generate-notes

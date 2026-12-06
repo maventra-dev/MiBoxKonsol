@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+release/
+platform-tools/
+scrcpy*/
+mibox-data/
+mibox-selftest-ok.txt
+*.log
+*.zip
+.DS_Store
+Thumbs.db
