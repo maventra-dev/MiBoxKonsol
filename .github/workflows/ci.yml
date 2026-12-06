@@ -12,7 +12,7 @@ env:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
@@ -24,24 +24,35 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install dependencies
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
         run: npm ci
 
-      - name: TypeScript typecheck
-        run: npm run typecheck
+      - name: Frontend typecheck, unit tests & production bundle
+        run: |
+          npm run typecheck
+          npm test
+          npm run build:renderer
 
-      - name: Unit tests (Vitest)
-        run: npm test
+      - name: Rust backend unit tests & release build
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml
+          cargo build --release --manifest-path src-tauri/Cargo.toml
 
-      - name: Build Renderer & Electron Main
-        run: npm run build
-
-      - name: Smoke test (--version & --selftest)
+      - name: Smoke test native MiBoxKonsol.exe (--version & --selftest)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          npx electron . --version
-          npx electron . --selftest
+          $exe = "src-tauri\target\release\MiBoxKonsol.exe"
+          & $exe --version
+          Start-Process -FilePath $exe -ArgumentList "--selftest" -Wait -NoNewWindow
           if (-not (Test-Path "mibox-selftest-ok.txt")) {
             throw "mibox-selftest-ok.txt bulunamadı."
           }

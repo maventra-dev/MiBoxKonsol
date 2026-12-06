@@ -42,6 +42,11 @@ export const TopHud: React.FC = () => {
 
   return (
     <header
+      data-tauri-drag-region
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement).closest(".app-no-drag, button, input")) return;
+        if (e.buttons === 1) void window.mibox?.startWindowDrag();
+      }}
       className="app-drag h-12 px-4 flex items-center justify-between border-b shrink-0 z-30"
       style={{ backgroundColor: "var(--panel)", borderColor: "var(--line)", backdropFilter: "blur(16px)" }}
     >
@@ -58,7 +63,7 @@ export const TopHud: React.FC = () => {
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-sm tracking-tight uppercase">MIBOX</span>
               <span className="mono-metric text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-500">
-                DECK 2.2
+                DECK 3.0 · TAURI
               </span>
             </div>
           </div>

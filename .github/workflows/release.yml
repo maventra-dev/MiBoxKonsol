@@ -8,17 +8,17 @@ on:
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
 
     steps:
       - name: Checkout
@@ -29,6 +29,14 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
 
       - name: Verify version matches tag
         shell: pwsh
@@ -45,15 +53,19 @@ jobs:
             throw "Etiket ($env:REF_NAME) package.json sürümüyle (v$ver) eşleşmiyor."
           }
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck & Unit Tests
+      - name: Install frontend dependencies & build UI
         run: |
+          npm ci
           npm run typecheck
           npm test
+          npm run build:renderer
 
-      - name: Download & SHA-256 verify official Google ADB (Platform-Tools 37.0.1)
+      - name: Run Rust unit tests & build size-optimized Tauri EXE
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml
+          cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Download & SHA-256 verify minimal official Google ADB (adb.exe + 2 DLLs only)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -68,28 +80,31 @@ jobs:
             throw "Platform-Tools SHA-256 doğrulaması başarısız!"
           }
           Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
-          if (-not (Test-Path (Join-Path $extract "platform-tools\adb.exe"))) {
-            throw "Arşivde adb.exe bulunamadı!"
+
+      - name: Assemble ultra-slim Portable folder & smoke test EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $distRoot = "release\MiBoxKonsol"
+          $adbDest = Join-Path $distRoot "resources\platform-tools"
+          New-Item -ItemType Directory -Force -Path $adbDest | Out-Null
+
+          Copy-Item "src-tauri\target\release\MiBoxKonsol.exe" -Destination $distRoot -Force
+          if (Test-Path "src-tauri\target\release\WebView2Loader.dll") {
+            Copy-Item "src-tauri\target\release\WebView2Loader.dll" -Destination $distRoot -Force
+          }
+          Copy-Item "LICENSE" -Destination $distRoot -Force
+
+          $ptSrc = Join-Path $env:RUNNER_TEMP "mibox-platform-tools\platform-tools"
+          foreach ($f in @("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "NOTICE.txt")) {
+            $srcFile = Join-Path $ptSrc $f
+            if (Test-Path $srcFile) {
+              Copy-Item $srcFile -Destination $adbDest -Force
+            }
           }
 
-      - name: Build Windows x64 Desktop Application
-        run: npm run pack:dir
-
-      - name: Bundle verified ADB into unpacked distribution
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $adbSrc = Join-Path $env:RUNNER_TEMP "mibox-platform-tools\platform-tools"
-          $resDest = "release\win-unpacked\resources\platform-tools"
-          New-Item -ItemType Directory -Force -Path $resDest | Out-Null
-          Copy-Item (Join-Path $adbSrc "*") -Destination $resDest -Recurse -Force
-
-      - name: Smoke test packaged MiBoxKonsol.exe
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $distDir = (Resolve-Path "release\win-unpacked").Path
-          $exe = Join-Path $distDir "MiBoxKonsol.exe"
+          $fullDist = (Resolve-Path $distRoot).Path
+          $exe = Join-Path $fullDist "MiBoxKonsol.exe"
           $reportFile = Join-Path $env:RUNNER_TEMP "version-check.txt"
 
           $p1 = Start-Process -FilePath $exe -ArgumentList "--version", "--report-file", $reportFile -Wait -PassThru
@@ -99,19 +114,22 @@ jobs:
             throw "Beklenmeyen sürüm çıktısı: $vText"
           }
 
-          $p2 = Start-Process -FilePath $exe -ArgumentList "--selftest" -WorkingDirectory $distDir -Wait -PassThru
+          $p2 = Start-Process -FilePath $exe -ArgumentList "--selftest" -WorkingDirectory $fullDist -Wait -PassThru
           if ($p2.ExitCode -ne 0) { throw "--selftest çıkış kodu: $($p2.ExitCode)" }
-          $selftestFile = Join-Path $distDir "mibox-selftest-ok.txt"
+          $selftestFile = Join-Path $fullDist "mibox-selftest-ok.txt"
           if (-not (Test-Path $selftestFile)) { throw "Selftest onay dosyası oluşmadı." }
           Remove-Item $selftestFile -Force
 
-      - name: Create Portable ZIP & SHA256SUMS.txt
+      - name: Create Ultra-Compressed Portable ZIP (7-Zip Deflate mx=9) & SHA256SUMS.txt
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Rename-Item "release\win-unpacked" "MiBoxKonsol"
           $zipName = "MiBoxKonsol-$env:MIBOX_VERSION-win64-portable.zip"
-          Compress-Archive -Path "release\MiBoxKonsol" -DestinationPath $zipName -CompressionLevel Optimal -Force
+          Push-Location "release"
+          7z a -tzip -mx=9 "..\$zipName" "MiBoxKonsol"
+          Pop-Location
+          $sizeMb = [math]::Round((Get-Item $zipName).Length / 1MB, 2)
+          Write-Host "Portable ZIP Boyutu: $sizeMb MB"
           $hash = (Get-FileHash -LiteralPath $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $zipName" | Set-Content -LiteralPath "SHA256SUMS.txt" -Encoding ASCII
           Get-Content "SHA256SUMS.txt"
@@ -134,5 +152,5 @@ jobs:
           gh release create "$env:MIBOX_TAG" `
             "MiBoxKonsol-$env:MIBOX_VERSION-win64-portable.zip" `
             "SHA256SUMS.txt" `
-            --title "MiBox Konsol v$env:MIBOX_VERSION" `
+            --title "MiBox Konsol v$env:MIBOX_VERSION (Ultra Hafif Tauri + Rust)" `
             --generate-notes

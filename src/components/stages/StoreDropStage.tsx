@@ -56,6 +56,20 @@ export const StoreDropStage: React.FC = () => {
     void loadCatalogAndInstalled();
   }, [loadCatalogAndInstalled]);
 
+  useEffect(() => {
+    const unsub = window.mibox.onNativeFileDrop((ev) => {
+      if (ev.type === "over") setDragActive(true);
+      else if (ev.type === "leave") setDragActive(false);
+      else if (ev.type === "drop") {
+        setDragActive(false);
+        const first = ev.paths.find((p) => /\.(apk|apks|xapk|apkm|zip)$/i.test(p)) || ev.paths[0];
+        if (first) void installFromLocalPath(first);
+      }
+    });
+    return unsub;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connection.connected, optReplace, optDowngrade, config.installGrantPermissions]);
+
   const installFromLocalPath = async (filePath: string) => {
     if (!connection.connected) {
       setConnectModalOpen(true);

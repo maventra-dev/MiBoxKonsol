@@ -113,6 +113,35 @@ export const BridgeStage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connection.connected]);
 
+  useEffect(() => {
+    const unsub = window.mibox.onNativeFileDrop((ev) => {
+      if (ev.type === "over") setFsDragOver(true);
+      else if (ev.type === "leave") setFsDragOver(false);
+      else if (ev.type === "drop" && ev.paths.length > 0) {
+        setFsDragOver(false);
+        if (!connection.connected) {
+          setConnectModalOpen(true);
+          return;
+        }
+        setFsLoading(true);
+        void (async () => {
+          try {
+            for (const p of ev.paths) {
+              await window.mibox.pushFile(p, cwd);
+            }
+            await loadDirectory(cwd);
+            notify("success", `${ev.paths.length} dosya sürükle-bırak ile ${cwd} dizinine gönderildi`);
+          } catch (err) {
+            notify("error", err instanceof Error ? err.message : String(err));
+          } finally {
+            setFsLoading(false);
+          }
+        })();
+      }
+    });
+    return unsub;
+  }, [connection.connected, cwd, loadDirectory, notify, setConnectModalOpen]);
+
   const applyDns = async (mode: "off" | "opportunistic" | "hostname", host?: string) => {
     if (!connection.connected) return setConnectModalOpen(true);
     setDnsBusy(true);
