@@ -167,9 +167,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveTab(tabs[Number(e.key) - 1]);
       }
     };
+    const onUnhandledRejection = (ev: PromiseRejectionEvent) => {
+      ev.preventDefault();
+      const reason = ev.reason;
+      const msg = reason instanceof Error ? reason.message : String(reason || "İşlem hatası");
+      notify("error", msg);
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    window.addEventListener("unhandledrejection", onUnhandledRejection);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("unhandledrejection", onUnhandledRejection);
+    };
+  }, [notify]);
 
   return (
     <AppContext.Provider

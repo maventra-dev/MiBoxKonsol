@@ -39,7 +39,7 @@ use std::time::Duration;
 use stream_service::StreamService;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-const APP_VERSION: &str = "3.0.1";
+const APP_VERSION: &str = "3.0.2";
 const MAX_LOGS: usize = 1500;
 
 struct AppState {
@@ -76,7 +76,7 @@ fn push_log_entry(
     };
 
     {
-        let mut buf = logs.lock().unwrap();
+        let mut buf = logs.lock().unwrap_or_else(|e| e.into_inner());
         buf.push(entry.clone());
         if buf.len() > MAX_LOGS {
             buf.remove(0);
@@ -91,14 +91,14 @@ fn push_log_entry(
         }
     }
 
-    if let Some(app) = app_slot.lock().unwrap().as_ref() {
+    if let Some(app) = app_slot.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let _ = app.emit("event:logEntry", &entry);
     }
 }
 
 async fn broadcast_connection(state: &AppState) {
     let st = state.adb.get_connection_state().await;
-    if let Some(app) = state.app_handle.lock().unwrap().as_ref() {
+    if let Some(app) = state.app_handle.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let _ = app.emit("event:connectionChanged", &st);
     }
 }
@@ -176,7 +176,7 @@ fn frontend_ready(app: AppHandle, state: State<'_, AppState>) {
 }
 
 #[tauri::command]
-fn window_open_external(url: String) -> Result<(), String> {
+async fn window_open_external(url: String) -> Result<(), String> {
     let lower = url.trim().to_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
         open::that(url.trim()).map_err(|e| e.to_string())?;
@@ -185,7 +185,7 @@ fn window_open_external(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn window_open_folder(kind: String) -> Result<(), String> {
+async fn window_open_folder(kind: String) -> Result<(), String> {
     ensure_storage_dirs();
     let dir = match kind.as_str() {
         "backups" => backup_dir(),
@@ -305,7 +305,7 @@ async fn pkg_install_file(state: State<'_, AppState>, file_path: String, opts: O
 }
 
 #[tauri::command]
-fn debloat_meta() -> serde_json::Value {
+async fn debloat_meta() -> serde_json::Value {
     json!({
         "profiles": debloat_profiles(),
         "dbCounts": {
@@ -319,12 +319,12 @@ fn debloat_meta() -> serde_json::Value {
 }
 
 #[tauri::command]
-fn debloat_add_favorite(pkg: String, name: String, desc: String) -> Result<bool, String> {
+async fn debloat_add_favorite(pkg: String, name: String, desc: String) -> Result<bool, String> {
     add_user_favorite(&pkg, &name, &desc)
 }
 
 #[tauri::command]
-fn debloat_remove_favorite(pkg: String) -> bool {
+async fn debloat_remove_favorite(pkg: String) -> bool {
     remove_user_favorite(&pkg)
 }
 
@@ -366,7 +366,7 @@ async fn debloat_run_profile(state: State<'_, AppState>, profile_key: String) ->
 // ---------- Store, URL Sideloader & Scrcpy ----------
 
 #[tauri::command]
-fn store_get_catalog() -> serde_json::Value {
+async fn store_get_catalog() -> serde_json::Value {
     json!({
         "categories": tv_categories(),
         "items": tv_catalog()
@@ -427,7 +427,7 @@ async fn store_install_url(app: AppHandle, state: State<'_, AppState>, raw_url: 
 }
 
 #[tauri::command]
-fn scrcpy_status() -> serde_json::Value {
+async fn scrcpy_status() -> serde_json::Value {
     let p = find_scrcpy_executable();
     json!({
         "installed": p.is_some(),
@@ -451,7 +451,7 @@ async fn scrcpy_launch(app: AppHandle, state: State<'_, AppState>, profile: Stri
 // ---------- Snapshots ----------
 
 #[tauri::command]
-fn snap_list() -> Vec<SnapshotSummary> {
+async fn snap_list() -> Vec<SnapshotSummary> {
     list_snapshots()
 }
 
@@ -472,7 +472,7 @@ async fn snap_apply(state: State<'_, AppState>, file_name: String) -> Result<ser
 }
 
 #[tauri::command]
-fn snap_delete(file_name: String) -> Result<(), String> {
+async fn snap_delete(file_name: String) -> Result<(), String> {
     delete_snapshot(&file_name)
 }
 
@@ -536,7 +536,7 @@ async fn remote_save_screenshot(state: State<'_, AppState>) -> Result<serde_json
 }
 
 #[tauri::command]
-fn remote_start_record(state: State<'_, AppState>, seconds: Option<u32>) -> Result<(), String> {
+async fn remote_start_record(state: State<'_, AppState>, seconds: Option<u32>) -> Result<(), String> {
     state.stream.start_screen_record(&state.adb, seconds)
 }
 
@@ -620,13 +620,16 @@ async fn power_set_sleep(state: State<'_, AppState>, stay_awake: bool, timeout_m
 // ---------- Network, Bluetooth/CEC, File Bridge & Macros ----------
 
 #[tauri::command]
-fn net_default_subnet() -> String {
+async fn net_default_subnet() -> String {
     detect_local_subnet_prefix()
 }
 
 #[tauri::command]
-async fn net_scan_lan(prefix: String, from_host: u8, to_host: u8, port: u16) -> Result<Vec<LanHostResult>, String> {
-    scan_lan_adb_hosts(&prefix, from_host, to_host, port).await
+async fn net_scan_lan(prefix: String, from_host: i32, to_host: i32, port: i32) -> Result<Vec<LanHostResult>, String> {
+    let f = from_host.clamp(1, 254) as u8;
+    let t = to_host.clamp(1, 254) as u8;
+    let p = port.clamp(1, 65535) as u16;
+    scan_lan_adb_hosts(&prefix, f, t, p).await
 }
 
 #[tauri::command]
@@ -707,15 +710,16 @@ async fn dev_shell(state: State<'_, AppState>, cmd: String) -> Result<ExecResult
 }
 
 #[tauri::command]
-fn logcat_start(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+async fn logcat_start(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     state.stream.start_logcat(&state.adb, move |lines| {
         let _ = app.emit("event:logcatLines", &lines);
     })
 }
 
 #[tauri::command]
-fn logcat_stop(state: State<'_, AppState>) {
+async fn logcat_stop(state: State<'_, AppState>) -> Result<(), String> {
     state.stream.stop_logcat();
+    Ok(())
 }
 
 #[tauri::command]
@@ -724,33 +728,35 @@ async fn logcat_clear(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn logs_get_all(state: State<'_, AppState>) -> Vec<LogEntry> {
-    state.logs.lock().unwrap().clone()
+async fn logs_get_all(state: State<'_, AppState>) -> Result<Vec<LogEntry>, String> {
+    Ok(state.logs.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
 #[tauri::command]
-fn logs_clear(state: State<'_, AppState>) {
-    state.logs.lock().unwrap().clear();
+async fn logs_clear(state: State<'_, AppState>) -> Result<(), String> {
+    state.logs.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    Ok(())
 }
 
 #[tauri::command]
-fn config_get(state: State<'_, AppState>) -> AppConfig {
-    state.config_store.get()
+async fn config_get(state: State<'_, AppState>) -> Result<AppConfig, String> {
+    Ok(state.config_store.get())
 }
 
 #[tauri::command]
-fn config_update(state: State<'_, AppState>, patch: serde_json::Value) -> AppConfig {
-    state.config_store.update_patch(patch)
+async fn config_update(state: State<'_, AppState>, patch: serde_json::Value) -> Result<AppConfig, String> {
+    Ok(state.config_store.update_patch(patch))
 }
 
 #[tauri::command]
-fn history_get(state: State<'_, AppState>) -> Vec<HistoryRecord> {
-    state.config_store.get_history()
+async fn history_get(state: State<'_, AppState>) -> Result<Vec<HistoryRecord>, String> {
+    Ok(state.config_store.get_history())
 }
 
 #[tauri::command]
-fn history_clear(state: State<'_, AppState>) {
+async fn history_clear(state: State<'_, AppState>) -> Result<(), String> {
     state.config_store.clear_history();
+    Ok(())
 }
 
 #[tauri::command]

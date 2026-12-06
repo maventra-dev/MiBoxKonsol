@@ -126,6 +126,11 @@ where
 
     let mut cmd = Command::new(&scrcpy_exe);
     cmd.args(&args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
     if let Some(parent) = scrcpy_exe.parent() {
         cmd.current_dir(parent);
     }

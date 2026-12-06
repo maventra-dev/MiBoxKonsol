@@ -476,7 +476,7 @@ impl AdbEngine {
     }
 
     pub fn get_adb_path(&self) -> String {
-        let mut guard = self.inner.lock().unwrap();
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         if guard.adb_path.is_empty() || !Path::new(&guard.adb_path).exists() {
             guard.adb_path = Self::detect_adb_sync();
         }
@@ -484,11 +484,11 @@ impl AdbEngine {
     }
 
     pub fn get_target(&self) -> String {
-        self.inner.lock().unwrap().target.clone()
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).target.clone()
     }
 
     pub fn is_connected(&self) -> bool {
-        let g = self.inner.lock().unwrap();
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         g.connected && !g.target.is_empty()
     }
 
@@ -502,7 +502,11 @@ impl AdbEngine {
         }
 
         let mut cmd = Command::new(bin);
-        cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
         #[cfg(windows)]
         cmd.creation_flags(CREATE_NO_WINDOW);
 
@@ -1276,8 +1280,10 @@ impl AdbEngine {
 
         let mut cmd = Command::new(bin);
         cmd.args(["-s", &target, "exec-out", "screencap", "-p"])
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
         #[cfg(windows)]
         cmd.creation_flags(CREATE_NO_WINDOW);
 
@@ -1381,38 +1387,55 @@ impl AdbEngine {
     }
 
     pub async fn list_background_permissions(&self) -> Result<Vec<BackgroundAppEntry>, String> {
-        let pkgs_res = self.run_shell("pm list packages -3 --user 0", 10000, false).await?;
-        let user_pkgs: Vec<String> = pkgs_res
-            .stdout
-            .lines()
-            .filter_map(|l| l.trim().strip_prefix("package:"))
-            .map(str::trim)
-            .filter(|p| is_valid_package_name(p))
-            .take(50)
-            .map(String::from)
-            .collect();
+        let script = "for p in $(pm list packages -3 --user 0 2>/dev/null | cut -d: -f2 | head -n 60); do echo \"===BGPKG:$p===\"; cmd appops get \"$p\" RUN_IN_BACKGROUND 2>/dev/null; done";
+        let res = self.run_shell(script, 12000, false).await?;
 
         let cfg = self.config_store.get();
         let mut out = Vec::new();
-        for pkg in user_pkgs {
-            let op_res = self
-                .run_shell(&format!("cmd appops get {} RUN_IN_BACKGROUND 2>/dev/null", sh_quote(&pkg)), 4000, false)
-                .await?;
-            let txt = op_res.stdout.to_lowercase();
-            let state = if txt.contains("ignore") {
+        let mut cur_pkg = String::new();
+        let mut cur_buf = String::new();
+
+        let flush_pkg = |pkg: &str, buf: &str, out_vec: &mut Vec<BackgroundAppEntry>| {
+            if !is_valid_package_name(pkg) {
+                return;
+            }
+            let lower = buf.to_lowercase();
+            let state = if lower.contains("ignore") {
                 "ignore"
-            } else if txt.contains("allow") {
+            } else if lower.contains("allow") {
                 "allow"
             } else {
                 "default"
             };
-            let meta = lookup_package_meta(&pkg);
-            out.push(BackgroundAppEntry {
-                name: cfg.custom_labels.get(&pkg).cloned().unwrap_or(meta.name),
-                pkg,
+            let meta = lookup_package_meta(pkg);
+            out_vec.push(BackgroundAppEntry {
+                name: cfg.custom_labels.get(pkg).cloned().unwrap_or(meta.name),
+                pkg: pkg.to_string(),
                 run_in_background: state.into(),
             });
+        };
+
+        for line in res.stdout.lines() {
+            let t = line.trim();
+            if let Some(rest) = t.strip_prefix("===BGPKG:") {
+                if let Some(p) = rest.strip_suffix("===") {
+                    if !cur_pkg.is_empty() {
+                        flush_pkg(&cur_pkg, &cur_buf, &mut out);
+                    }
+                    cur_pkg = p.trim().to_string();
+                    cur_buf.clear();
+                    continue;
+                }
+            }
+            if !cur_pkg.is_empty() {
+                cur_buf.push_str(t);
+                cur_buf.push('\n');
+            }
         }
+        if !cur_pkg.is_empty() {
+            flush_pkg(&cur_pkg, &cur_buf, &mut out);
+        }
+
         out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         Ok(out)
     }

@@ -113,11 +113,11 @@ impl ConfigStore {
     }
 
     pub fn get(&self) -> AppConfig {
-        self.config.lock().unwrap().clone()
+        self.config.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     pub fn update_patch(&self, patch: serde_json::Value) -> AppConfig {
-        let mut cfg = self.config.lock().unwrap();
+        let mut cfg = self.config.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(obj) = patch.as_object() {
             if let Some(v) = obj.get("darkMode").and_then(|x| x.as_bool()) {
                 cfg.dark_mode = v;
@@ -181,7 +181,7 @@ impl ConfigStore {
         if clean.is_empty() {
             return;
         }
-        let mut cfg = self.config.lock().unwrap();
+        let mut cfg = self.config.lock().unwrap_or_else(|e| e.into_inner());
         cfg.last_target = clean.clone();
         cfg.recent_targets.retain(|x| x != &clean);
         cfg.recent_targets.insert(0, clean);
@@ -190,11 +190,16 @@ impl ConfigStore {
     }
 
     pub fn is_protected(&self, pkg: &str) -> bool {
-        self.config.lock().unwrap().protected_packages.iter().any(|p| p == pkg)
+        self.config
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .protected_packages
+            .iter()
+            .any(|p| p == pkg)
     }
 
     pub fn get_history(&self) -> Vec<HistoryRecord> {
-        self.history.lock().unwrap().clone()
+        self.history.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     pub fn add_history(
@@ -216,14 +221,14 @@ impl ConfigStore {
             ok,
             undo_action,
         };
-        let mut hist = self.history.lock().unwrap();
+        let mut hist = self.history.lock().unwrap_or_else(|e| e.into_inner());
         hist.insert(0, rec);
         hist.truncate(MAX_HISTORY);
         write_json_atomic(&DATA_ROOT.join("history.json"), &*hist);
     }
 
     pub fn clear_history(&self) {
-        let mut hist = self.history.lock().unwrap();
+        let mut hist = self.history.lock().unwrap_or_else(|e| e.into_inner());
         hist.clear();
         write_json_atomic(&DATA_ROOT.join("history.json"), &*hist);
     }

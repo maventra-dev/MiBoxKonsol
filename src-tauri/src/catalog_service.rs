@@ -338,7 +338,7 @@ where
         return Err("Bu uygulama Play Store üzerinden açılır.".into());
     };
     ensure_storage_dirs();
-    let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
+    let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
     let part = download_dir().join(format!("{}-{}.apk.part", item.id, ts));
     let final_path = download_dir().join(format!("{}-{}.apk", item.id, ts));
 
@@ -372,7 +372,7 @@ where
         .into_iter()
         .find(|e| lower.ends_with(e))
         .unwrap_or(".apk");
-    let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
+    let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
     let label = clean.rsplit('/').next().unwrap_or("uzak-paket");
     let part = download_dir().join(format!("url-{}{}.part", ts, ext));
     let final_path = download_dir().join(format!("url-{}{}", ts, ext));

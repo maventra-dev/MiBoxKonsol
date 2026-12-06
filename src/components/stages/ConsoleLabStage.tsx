@@ -1,5 +1,5 @@
 // src/components/stages/ConsoleLabStage.tsx — Split Hacker Console (Logcat + Shell), Display/AppOps Lab & Shield Vault
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ClipboardCopy,
   Cpu,
@@ -51,6 +51,7 @@ export const ConsoleLabStage: React.FC = () => {
   const [logcatLines, setLogcatLines] = useState<string[]>([]);
   const [logcatFilter, setLogcatFilter] = useState("");
   const [logcatSeverity, setLogcatSeverity] = useState<"ALL" | "E" | "W" | "I">("ALL");
+  const logcatBoxRef = useRef<HTMLDivElement | null>(null);
 
   const [shellInput, setShellInput] = useState("");
   const [shellBusy, setShellBusy] = useState(false);
@@ -74,13 +75,25 @@ export const ConsoleLabStage: React.FC = () => {
 
   useEffect(() => {
     const unsub = window.mibox.onLogcatLines((incoming) => {
-      setLogcatLines((prev) => [...prev.slice(-600), ...incoming]);
+      setLogcatLines((prev) => [...prev.slice(-500), ...incoming]);
     });
     return () => {
       unsub();
       void window.mibox.stopLogcat().catch(() => undefined);
     };
   }, []);
+
+  useEffect(() => {
+    if (!connection.connected && logcatRunning) {
+      setLogcatRunning(false);
+    }
+  }, [connection.connected, logcatRunning]);
+
+  useEffect(() => {
+    if (logcatRunning && logcatBoxRef.current) {
+      logcatBoxRef.current.scrollTop = logcatBoxRef.current.scrollHeight;
+    }
+  }, [logcatLines, logcatRunning]);
 
   const loadBgApps = useCallback(async () => {
     if (!connection.connected) return;
@@ -267,7 +280,10 @@ export const ConsoleLabStage: React.FC = () => {
               className="deck-input px-3 py-1.5 text-xs mono-metric"
             />
 
-            <div className="h-[390px] rounded-xl bg-zinc-950 border border-white/10 p-3 overflow-y-auto mono-metric text-[11px] space-y-0.5 text-zinc-300">
+            <div
+              ref={logcatBoxRef}
+              className="h-[390px] rounded-xl bg-zinc-950 border border-white/10 p-3 overflow-y-auto mono-metric text-[11px] space-y-0.5 text-zinc-300"
+            >
               {visibleLogcat.length === 0 ? (
                 <div className="text-zinc-500 py-14 text-center">
                   Gerçek zamanlı Android sistem günlüklerini izlemek için "Başlat" düğmesine basın.

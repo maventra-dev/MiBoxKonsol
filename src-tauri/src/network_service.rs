@@ -51,7 +51,7 @@ pub async fn scan_lan_adb_hosts(
         let addr = format!("{}:{}", ip, port);
         let sem_clone = sem.clone();
         let found_clone = found.clone();
-        handles.push(tokio::spawn(async move {
+        handles.push(tauri::async_runtime::spawn(async move {
             let _permit = sem_clone.acquire().await.ok();
             let t0 = Instant::now();
             if let Ok(Ok(_stream)) = timeout(Duration::from_millis(380), TcpStream::connect(&addr)).await {
