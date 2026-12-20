@@ -39,7 +39,7 @@ use std::time::Duration;
 use stream_service::StreamService;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-const APP_VERSION: &str = "3.0.2";
+const APP_VERSION: &str = "3.0.3";
 const MAX_LOGS: usize = 1500;
 
 struct AppState {
