@@ -449,81 +449,92 @@ export const CockpitStage: React.FC = () => {
   };
 
   const activeScale = overview?.windowScale ?? "1.0";
+  const connected = connection.connected;
+
+  const IconAction: React.FC<{
+    title: string;
+    onClick: () => void;
+    active?: boolean;
+    disabled?: boolean;
+    danger?: boolean;
+    children: React.ReactNode;
+  }> = ({ title, onClick, active, disabled, danger, children }) => (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      disabled={disabled}
+      className="btn h-7 w-7 px-0"
+      style={
+        active
+          ? { backgroundColor: "var(--accent-soft)", color: "var(--accent)" }
+          : danger
+            ? { color: "var(--danger)" }
+            : undefined
+      }
+    >
+      {children}
+    </button>
+  );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* LEFT WING: Tactile Physical Mi Box Remote Silhouette */}
-      <section className="lg:col-span-3 flex flex-col items-center">
-        <div className="remote-chassis w-full max-w-[292px] rounded-[34px] p-4 flex flex-col gap-3.5">
-          {/* IR Blaster Header + Power Strip */}
-          <div className="flex items-center justify-between px-1">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* ═══ SOL: Kumanda ═══ */}
+      <section className="lg:col-span-3">
+        <div className="deck-panel p-3 flex flex-col gap-3">
+          <div className="section-head">
             <div className="flex items-center gap-2">
               <span
-                className={`w-2.5 h-2.5 rounded-full transition-all duration-150 ${
-                  irPulse
-                    ? "bg-orange-500 shadow-[0_0_12px_#f97316] scale-125"
-                    : connection.connected
-                      ? "bg-emerald-500/80"
-                      : "bg-zinc-500/40"
-                }`}
+                className="dot"
+                data-tone={irPulse ? "accent" : connected ? "ok" : undefined}
               />
-              <span className="mono-metric text-[10px] font-bold tracking-widest uppercase" style={{ color: "var(--ink-3)" }}>
-                IR // HID KUMANDA
-              </span>
+              <span className="eyebrow">Kumanda</span>
             </div>
-
             <button
               type="button"
               onClick={() => void updateConfig({ keyboardRemoteNav: !config.keyboardRemoteNav })}
               title="Bilgisayar yön tuşlarıyla TV'yi kontrol et"
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 border transition cursor-pointer ${
+              className="btn h-6 px-2 text-[10.5px]"
+              style={
                 config.keyboardRemoteNav
-                  ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-500"
-                  : "border-zinc-500/25 opacity-60"
-              }`}
+                  ? { backgroundColor: "var(--ok-soft)", color: "var(--ok)" }
+                  : { color: "var(--ink-3)" }
+              }
             >
               <Keyboard className="w-3 h-3" />
-              KLAVYE
+              Klavye
             </button>
           </div>
 
-          {/* Power / Sleep / Wake Row */}
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => void pressKey(26)}
-              className="deck-module deck-module-interactive py-2 rounded-2xl flex flex-col items-center gap-0.5 text-rose-500 font-bold text-[10px] cursor-pointer"
-            >
-              <Power className="w-4 h-4" />
-              GÜÇ
-            </button>
-            <button
-              type="button"
-              onClick={() => void pressKey(223)}
-              className="deck-module deck-module-interactive py-2 rounded-2xl flex flex-col items-center gap-0.5 text-[10px] font-semibold cursor-pointer"
-              style={{ color: "var(--ink-2)" }}
-            >
-              <Moon className="w-4 h-4" />
-              UYKU
-            </button>
-            <button
-              type="button"
-              onClick={() => void pressKey(224)}
-              className="deck-module deck-module-interactive py-2 rounded-2xl flex flex-col items-center gap-0.5 text-[10px] font-semibold text-amber-500 cursor-pointer"
-            >
-              <Sun className="w-4 h-4" />
-              UYANDIR
-            </button>
+          {/* Güç satırı */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { icon: <Power className="w-4 h-4" />, label: "Güç", key: 26, danger: true },
+              { icon: <Moon className="w-4 h-4" />, label: "Uyku", key: 223 },
+              { icon: <Sun className="w-4 h-4" />, label: "Uyandır", key: 224 }
+            ].map((b) => (
+              <button
+                key={b.label}
+                type="button"
+                onClick={() => void pressKey(b.key)}
+                className="deck-module deck-module-interactive py-2 flex flex-col items-center gap-1 text-[10.5px] font-medium"
+                style={{ color: b.danger ? "var(--danger)" : "var(--ink-2)" }}
+              >
+                {b.icon}
+                {b.label}
+              </button>
+            ))}
           </div>
 
-          {/* Sculpted Circular D-Pad Well */}
+          {/* D-Pad */}
           <div className="flex justify-center py-1">
-            <div className="remote-dpad-well relative w-44 h-44 rounded-full flex items-center justify-center">
+            <div className="remote-dpad-well relative w-40 h-40 rounded-full flex items-center justify-center">
               <button
                 type="button"
                 onClick={() => void pressKey(19)}
                 aria-label="Yukarı"
-                className="absolute top-2 left-1/2 -translate-x-1/2 w-12 h-10 rounded-xl flex items-center justify-center hover:bg-zinc-500/20 active:scale-95 transition cursor-pointer"
+                className="absolute top-1 left-1/2 -translate-x-1/2 w-12 h-9 rounded-lg flex items-center justify-center hover:bg-[var(--module-hover)] active:scale-95 transition cursor-pointer"
+                style={{ color: "var(--ink-2)" }}
               >
                 <ChevronUp className="w-5 h-5" />
               </button>
@@ -531,7 +542,8 @@ export const CockpitStage: React.FC = () => {
                 type="button"
                 onClick={() => void pressKey(20)}
                 aria-label="Aşağı"
-                className="absolute bottom-2 left-1/2 -translate-x-1/2 w-12 h-10 rounded-xl flex items-center justify-center hover:bg-zinc-500/20 active:scale-95 transition cursor-pointer"
+                className="absolute bottom-1 left-1/2 -translate-x-1/2 w-12 h-9 rounded-lg flex items-center justify-center hover:bg-[var(--module-hover)] active:scale-95 transition cursor-pointer"
+                style={{ color: "var(--ink-2)" }}
               >
                 <ChevronDown className="w-5 h-5" />
               </button>
@@ -539,7 +551,8 @@ export const CockpitStage: React.FC = () => {
                 type="button"
                 onClick={() => void pressKey(21)}
                 aria-label="Sol"
-                className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-12 rounded-xl flex items-center justify-center hover:bg-zinc-500/20 active:scale-95 transition cursor-pointer"
+                className="absolute left-1 top-1/2 -translate-y-1/2 w-9 h-12 rounded-lg flex items-center justify-center hover:bg-[var(--module-hover)] active:scale-95 transition cursor-pointer"
+                style={{ color: "var(--ink-2)" }}
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -547,94 +560,81 @@ export const CockpitStage: React.FC = () => {
                 type="button"
                 onClick={() => void pressKey(22)}
                 aria-label="Sağ"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-12 rounded-xl flex items-center justify-center hover:bg-zinc-500/20 active:scale-95 transition cursor-pointer"
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-12 rounded-lg flex items-center justify-center hover:bg-[var(--module-hover)] active:scale-95 transition cursor-pointer"
+                style={{ color: "var(--ink-2)" }}
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
 
-              {/* Center Tactile OK Puck */}
               <button
                 type="button"
                 onClick={() => void pressKey(23)}
-                className="w-16 h-16 rounded-full font-black text-xs tracking-wider shadow-lg active:scale-95 transition flex items-center justify-center cursor-pointer border-2 border-orange-500/60 bg-gradient-to-b from-orange-500 to-orange-600 text-white"
+                className="w-14 h-14 rounded-full text-[11px] font-semibold tracking-wide active:scale-95 transition flex items-center justify-center cursor-pointer"
+                style={{ backgroundColor: "var(--ink)", color: "var(--canvas)" }}
               >
                 OK
               </button>
             </div>
           </div>
 
-          {/* Back / Home / Menu Navigation Trio */}
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => void pressKey(4)}
-              className="deck-module deck-module-interactive py-2.5 rounded-2xl flex flex-col items-center gap-1 text-[10px] font-bold cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              GERİ
-            </button>
-            <button
-              type="button"
-              onClick={() => void pressKey(3)}
-              className="deck-module deck-module-interactive py-2.5 rounded-2xl flex flex-col items-center gap-1 text-[10px] font-bold border-emerald-500/30 text-emerald-500 cursor-pointer"
-            >
-              <Home className="w-4 h-4" />
-              ANA EKRAN
-            </button>
-            <button
-              type="button"
-              onClick={() => void pressKey(82)}
-              className="deck-module deck-module-interactive py-2.5 rounded-2xl flex flex-col items-center gap-1 text-[10px] font-bold cursor-pointer"
-            >
-              <Menu className="w-4 h-4" />
-              MENÜ
-            </button>
+          {/* Geri / Ana ekran / Menü */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { icon: <RotateCcw className="w-4 h-4" />, label: "Geri", key: 4 },
+              { icon: <Home className="w-4 h-4" />, label: "Ana ekran", key: 3 },
+              { icon: <Menu className="w-4 h-4" />, label: "Menü", key: 82 }
+            ].map((b) => (
+              <button
+                key={b.label}
+                type="button"
+                onClick={() => void pressKey(b.key)}
+                className="deck-module deck-module-interactive py-2 flex flex-col items-center gap-1 text-[10.5px] font-medium"
+                style={{ color: "var(--ink-2)" }}
+              >
+                {b.icon}
+                {b.label}
+              </button>
+            ))}
           </div>
 
-          {/* Media Transport + Volume Precision Strip */}
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => void pressKey(88)}
-              className="deck-module deck-module-interactive py-2 rounded-xl flex items-center justify-center cursor-pointer"
-              title="Önceki"
-            >
-              <SkipBack className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void pressKey(85)}
-              className="deck-module deck-module-interactive py-2 rounded-xl flex items-center justify-center text-orange-500 cursor-pointer"
-              title="Oynat / Duraklat"
-            >
-              <Play className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void pressKey(87)}
-              className="deck-module deck-module-interactive py-2 rounded-xl flex items-center justify-center cursor-pointer"
-              title="Sonraki"
-            >
-              <SkipForward className="w-4 h-4" />
-            </button>
+          {/* Medya */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { icon: <SkipBack className="w-4 h-4" />, title: "Önceki", key: 88 },
+              { icon: <Play className="w-4 h-4" />, title: "Oynat / Duraklat", key: 85 },
+              { icon: <SkipForward className="w-4 h-4" />, title: "Sonraki", key: 87 }
+            ].map((b) => (
+              <button
+                key={b.title}
+                type="button"
+                title={b.title}
+                onClick={() => void pressKey(b.key)}
+                className="deck-module deck-module-interactive h-8 flex items-center justify-center"
+                style={{ color: "var(--ink-2)" }}
+              >
+                {b.icon}
+              </button>
+            ))}
           </div>
 
-          <div className="deck-module p-2.5 rounded-2xl space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-bold">
+          {/* Ses */}
+          <div className="deck-module px-2.5 py-2 space-y-1.5">
+            <div className="flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => void pressKey(25)}
-                className="px-2 py-1 rounded-lg hover:bg-zinc-500/20 cursor-pointer mono-metric"
+                className="btn h-6 px-2 text-[11px]"
               >
-                SES -
+                −
               </button>
               <button
                 type="button"
                 onClick={() => void pressKey(164)}
-                className="flex items-center gap-1 text-xs hover:text-orange-500 cursor-pointer"
-                title="Sessize Al"
+                title="Sessize al"
+                className="btn h-6 px-2 gap-1.5"
+                style={{ color: vol.current === 0 ? "var(--danger)" : "var(--ink-2)" }}
               >
-                {vol.current === 0 ? <VolumeX className="w-3.5 h-3.5 text-rose-500" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-500" />}
+                {vol.current === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
                 <span className="mono-metric text-[11px]">
                   {vol.current}/{vol.max}
                 </span>
@@ -642,9 +642,9 @@ export const CockpitStage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void pressKey(24)}
-                className="px-2 py-1 rounded-lg hover:bg-zinc-500/20 cursor-pointer mono-metric"
+                className="btn h-6 px-2 text-[11px]"
               >
-                SES +
+                +
               </button>
             </div>
             <input
@@ -653,123 +653,73 @@ export const CockpitStage: React.FC = () => {
               max={vol.max || 15}
               value={vol.current}
               onChange={(e) => void handleVolumeSlider(Number(e.target.value))}
-              className="w-full accent-emerald-500 h-1.5 cursor-pointer"
+              className="w-full h-1 cursor-pointer"
             />
           </div>
 
-          {/* Expandable Pro TV Keys (Color Teletext + Channel + Subtitles + Settings) */}
+          {/* Ek TV tuşları */}
           <div className="space-y-1.5">
             <button
               type="button"
               onClick={() => setExtraPadOpen((v) => !v)}
-              className="w-full deck-module deck-module-interactive px-3 py-1.5 rounded-xl flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider cursor-pointer"
-              style={{ color: "var(--ink-2)" }}
+              className="btn w-full h-7 justify-between px-2 text-[10.5px]"
             >
-              <span>TV Renk, Kanal & Altyazı Tuşları</span>
+              <span>TV renk, kanal, altyazı</span>
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${extraPadOpen ? "rotate-180" : ""}`} />
             </button>
 
             {extraPadOpen && (
-              <div className="deck-module p-2.5 rounded-2xl space-y-2">
-                {/* 4 Broadcast Color Buttons */}
+              <div className="deck-module p-2 space-y-1.5">
                 <div className="grid grid-cols-4 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(183)}
-                    className="h-6 rounded-lg bg-rose-600 hover:bg-rose-500 text-[10px] font-black text-white cursor-pointer"
-                    title="Kırmızı Tuş (PROG_RED)"
-                  >
-                    R
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(184)}
-                    className="h-6 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[10px] font-black text-white cursor-pointer"
-                    title="Yeşil Tuş (PROG_GREEN)"
-                  >
-                    G
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(185)}
-                    className="h-6 rounded-lg bg-amber-500 hover:bg-amber-400 text-[10px] font-black text-zinc-950 cursor-pointer"
-                    title="Sarı Tuş (PROG_YELLOW)"
-                  >
-                    Y
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(186)}
-                    className="h-6 rounded-lg bg-sky-600 hover:bg-sky-500 text-[10px] font-black text-white cursor-pointer"
-                    title="Mavi Tuş (PROG_BLUE)"
-                  >
-                    B
-                  </button>
+                  {[
+                    { label: "R", key: 183, color: "#ef4444" },
+                    { label: "G", key: 184, color: "#22c55e" },
+                    { label: "Y", key: 185, color: "#eab308" },
+                    { label: "B", key: 186, color: "#3b82f6" }
+                  ].map((c) => (
+                    <button
+                      key={c.label}
+                      type="button"
+                      onClick={() => void pressKey(c.key)}
+                      title={`Renk tuşu ${c.label}`}
+                      className="h-6 rounded-md text-[10px] font-bold text-white cursor-pointer opacity-80 hover:opacity-100 transition"
+                      style={{ backgroundColor: c.color }}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
                 </div>
-
-                <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(166)}
-                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 cursor-pointer"
-                  >
-                    KANAL +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(167)}
-                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 cursor-pointer"
-                  >
-                    KANAL -
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(175)}
-                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Subtitles className="w-3 h-3 text-orange-500" />
+                <div className="grid grid-cols-2 gap-1.5 text-[10.5px] font-medium">
+                  <button type="button" onClick={() => void pressKey(166)} className="btn btn-tile h-7">Kanal +</button>
+                  <button type="button" onClick={() => void pressKey(167)} className="btn btn-tile h-7">Kanal −</button>
+                  <button type="button" onClick={() => void pressKey(175)} className="btn btn-tile h-7">
+                    <Subtitles className="w-3 h-3" />
                     Altyazı
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(176)}
-                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Settings className="w-3 h-3 text-emerald-500" />
-                    TV Ayarları
+                  <button type="button" onClick={() => void pressKey(176)} className="btn btn-tile h-7">
+                    <Settings className="w-3 h-3" />
+                    TV ayarları
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(222)}
-                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 cursor-pointer"
-                  >
-                    Ses İzi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void pressKey(187)}
-                    className="px-2 py-1.5 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 flex items-center justify-center gap-1 cursor-pointer"
-                  >
+                  <button type="button" onClick={() => void pressKey(222)} className="btn btn-tile h-7">Ses izi</button>
+                  <button type="button" onClick={() => void pressKey(187)} className="btn btn-tile h-7">
                     <Layers className="w-3 h-3" />
-                    Son Açılanlar
+                    Son açılanlar
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Dedicated App Hotkeys */}
+          {/* Hızlı başlatıcılar */}
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider mb-1.5 px-1" style={{ color: "var(--ink-3)" }}>
-              Hızlı Başlatıcı Tuşları
-            </div>
+            <div className="eyebrow px-1 pb-1.5">Hızlı başlat</div>
             <div className="grid grid-cols-2 gap-1.5">
               {QUICK_LAUNCHERS.map((item) => (
                 <button
                   key={item.pkg}
                   type="button"
                   onClick={async () => {
-                    if (!connection.connected) return setConnectModalOpen(true);
+                    if (!connected) return setConnectModalOpen(true);
                     pulseIr();
                     try {
                       await window.mibox.launchApp(item.pkg);
@@ -778,7 +728,8 @@ export const CockpitStage: React.FC = () => {
                       notify("error", err instanceof Error ? err.message : String(err));
                     }
                   }}
-                  className={`deck-module deck-module-interactive px-2.5 py-1.5 rounded-xl text-[11px] font-bold truncate border cursor-pointer ${item.accent}`}
+                  className="deck-module deck-module-interactive h-7 px-2 text-[11px] font-medium truncate"
+                  style={{ color: "var(--ink-2)" }}
                 >
                   {item.label}
                 </button>
@@ -788,97 +739,79 @@ export const CockpitStage: React.FC = () => {
         </div>
       </section>
 
-      {/* CENTER WING: 16:9 Interactive TV Monitor + Scrcpy Engine + Beam Bar */}
+      {/* ═══ ORTA: Ekran ═══ */}
       <section className="lg:col-span-6 space-y-4">
-        <div className="deck-panel p-4 space-y-3.5">
-          {/* Monitor Top Control Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+        <div className="deck-panel p-3 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <span
-                className={`w-2 h-2 rounded-full ${
-                  liveLoop ? "bg-rose-500 animate-ping" : connection.connected ? "bg-emerald-500" : "bg-zinc-500"
-                }`}
+                className="dot"
+                data-tone={liveLoop ? "danger" : connected ? "ok" : undefined}
+                data-live={liveLoop ? "true" : undefined}
               />
-              <span className="text-xs font-extrabold uppercase tracking-wider">CANLI TV SAHNESİ</span>
+              <span className="title-md">Canlı ekran</span>
               {overview?.resolution && (
-                <span className="mono-metric text-[11px] px-2 py-0.5 rounded-md bg-zinc-500/15" style={{ color: "var(--ink-2)" }}>
+                <span className="mono-metric text-[10.5px]" style={{ color: "var(--ink-3)" }}>
                   {overview.resolution}
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => void grabFrame(false)}
-                disabled={!connection.connected || capturing}
-                className="deck-module deck-module-interactive px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${capturing ? "animate-spin text-emerald-500" : ""}`} />
-                Kare Çek
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLiveLoop((v) => !v)}
-                disabled={!connection.connected}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition disabled:opacity-45 cursor-pointer ${
-                  liveLoop
-                    ? "bg-emerald-500 text-white border-emerald-500"
-                    : "deck-module deck-module-interactive"
-                }`}
-              >
-                {liveLoop ? "Canlı Akış: AÇIK" : "Canlı Akış"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleSavePng()}
-                disabled={!connection.connected}
-                className="deck-module deck-module-interactive px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 disabled:opacity-45 cursor-pointer"
-                title="Ekran Görüntüsü Kaydet (PNG)"
-              >
-                <Camera className="w-3.5 h-3.5 text-emerald-500" />
-                PNG
-              </button>
-
-              <button
-                type="button"
+            <div className="flex items-center gap-0.5">
+              <IconAction title="Kare çek" onClick={() => void grabFrame(false)} disabled={!connected || capturing}>
+                <RefreshCw className={`w-3.5 h-3.5 ${capturing ? "animate-spin" : ""}`} />
+              </IconAction>
+              <IconAction title={liveLoop ? "Canlı akışı kapat" : "Canlı akışı aç"} onClick={() => setLiveLoop((v) => !v)} active={liveLoop} disabled={!connected}>
+                <Radio className="w-3.5 h-3.5" />
+              </IconAction>
+              <IconAction title="PNG kaydet" onClick={() => void handleSavePng()} disabled={!connected}>
+                <Camera className="w-3.5 h-3.5" />
+              </IconAction>
+              <IconAction
+                title={recording ? "Kaydı bitir" : "MP4 kaydet"}
                 onClick={() => void handleToggleRecord()}
-                disabled={!connection.connected}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 border transition disabled:opacity-45 cursor-pointer ${
-                  recording
-                    ? "bg-rose-600 text-white border-rose-500 animate-pulse"
-                    : "deck-module deck-module-interactive"
-                }`}
+                disabled={!connected}
+                danger={recording}
               >
-                <Video className="w-3.5 h-3.5 text-rose-500" />
-                {recording ? "Kaydı Bitir" : "MP4"}
+                <Video className="w-3.5 h-3.5" />
+              </IconAction>
+              <div className="w-px h-4 mx-1" style={{ backgroundColor: "var(--line)" }} />
+              <button
+                type="button"
+                onClick={() => void handleLaunchScrcpy()}
+                disabled={scrcpyBusy}
+                className="btn btn-tile h-7 px-2.5 text-[11px]"
+                title="Scrcpy donanım yansıtma penceresi"
+              >
+                <MonitorPlay className="w-3.5 h-3.5" />
+                Scrcpy
               </button>
             </div>
           </div>
 
-          {/* 16:9 Cinema Bezel Viewport */}
-          <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-zinc-950 border border-white/10 shadow-2xl flex items-center justify-center">
-            {!connection.connected ? (
-              <div className="text-center p-6 max-w-sm space-y-4">
-                <div className="relative mx-auto w-16 h-16 rounded-2xl bg-orange-500/12 border border-orange-500/30 flex items-center justify-center text-orange-500">
-                  <Tv className="w-8 h-8" />
-                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-orange-500 animate-ping" />
+          {/* 16:9 görüntü */}
+          <div
+            className="relative aspect-video w-full rounded-xl overflow-hidden flex items-center justify-center"
+            style={{ backgroundColor: "#08090b", border: "1px solid var(--line)" }}
+          >
+            {!connected ? (
+              <div className="text-center p-6 max-w-[300px] space-y-3.5">
+                <div className="mx-auto w-11 h-11 rounded-xl flex items-center justify-center" style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}>
+                  <Tv className="w-5 h-5" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-base font-extrabold text-white tracking-tight">Mi Box Sinyal Bekleniyor</h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    Wi-Fi üzerinden aynı ağdaki Android TV veya Mi Box cihazınızı otomatik tarayın ya da IP ile anında bağlanın.
+                  <h3 className="text-[13px] font-semibold text-white">Sinyal bekleniyor</h3>
+                  <p className="text-[11.5px] leading-relaxed text-zinc-400">
+                    Aynı ağdaki Android TV veya Mi Box cihazını tarayın ya da IP ile bağlanın.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setConnectModalOpen(true)}
-                  className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold tracking-wide inline-flex items-center gap-2 shadow-lg shadow-orange-500/25 transition cursor-pointer"
+                  className="btn btn-primary h-9 px-4"
                 >
-                  <Radio className="w-4 h-4" />
-                  CİHAZ BAĞLA · RADAR TARAMASI
+                  <Radio className="w-3.5 h-3.5" />
+                  Cihaz bağla
                 </button>
               </div>
             ) : frameUrl ? (
@@ -886,139 +819,102 @@ export const CockpitStage: React.FC = () => {
                 <img
                   ref={imgRef}
                   src={frameUrl}
-                  alt="Canlı Android TV Ekranı"
+                  alt="Canlı Android TV ekranı"
                   draggable={false}
                   onPointerDown={handleScreenPointerDown}
                   onPointerUp={(e) => void handleScreenPointerUp(e)}
                   className="w-full h-full object-contain cursor-crosshair select-none"
                 />
-                <div className="pointer-events-none absolute bottom-2.5 left-3 px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-md text-[10px] text-zinc-300 mono-metric border border-white/10">
-                  Dokun = Tıkla · Sürükle = Kaydır
+                <div className="pointer-events-none absolute bottom-2 left-2 px-2 py-1 rounded-md bg-black/60 text-[10px] text-zinc-300 mono-metric">
+                  Dokun = tıkla · Sürükle = kaydır
                 </div>
               </>
             ) : (
-              <div className="text-center space-y-2 text-zinc-400">
-                <RefreshCw className="w-6 h-6 animate-spin mx-auto text-emerald-500" />
-                <div className="text-xs font-semibold">TV ekran karesi alınıyor...</div>
+              <div className="text-center space-y-2 text-zinc-500">
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto" />
+                <div className="text-[11.5px]">Kare alınıyor…</div>
               </div>
             )}
           </div>
 
-          {/* Scrcpy Hardware Mirror Strip */}
-          <div className="deck-module p-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-500 shrink-0">
-                <MonitorPlay className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-xs font-extrabold flex items-center gap-2">
-                  <span>60 FPS Scrcpy Donanım Yansıtma</span>
-                  <span
-                    className={`mono-metric text-[10px] px-1.5 py-0.5 rounded ${
-                      scrcpyInstalled ? "bg-emerald-500/15 text-emerald-500" : "bg-amber-500/15 text-amber-500"
-                    }`}
-                  >
-                    {scrcpyInstalled ? "HAZIR" : "OTO-İNDİR"}
-                  </span>
-                </div>
-                <div className="text-[11px]" style={{ color: "var(--ink-3)" }}>
-                  Sıfır gecikmeli H.264 penceresi açar; ilk kullanımda resmi Genymobile sürümünü indirir.
-                </div>
-              </div>
+          {/* Scrcpy ayarları */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[11px]" style={{ color: "var(--ink-3)" }}>
+              <MonitorPlay className="w-3.5 h-3.5" />
+              <span>60 FPS yansıtma</span>
+              <span className="mono-metric" style={{ color: scrcpyInstalled ? "var(--ok)" : "var(--ink-3)" }}>
+                {scrcpyInstalled ? "hazır" : "oto-indirilir"}
+              </span>
             </div>
-
-            <div className="flex items-center gap-1.5">
+            <div className="seg w-[236px]">
               {(
                 [
-                  { id: "weak_wifi", label: "720p Wi-Fi" },
-                  { id: "smooth", label: "1080p Akıcı" },
-                  { id: "quality", label: "4K Kalite" }
+                  { id: "weak_wifi", label: "720p" },
+                  { id: "smooth", label: "1080p" },
+                  { id: "quality", label: "4K" }
                 ] as const
               ).map((p) => (
                 <button
                   key={p.id}
                   type="button"
+                  data-active={config.scrcpyProfile === p.id}
                   onClick={() => void updateConfig({ scrcpyProfile: p.id })}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                    config.scrcpyProfile === p.id
-                      ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-950"
-                      : "hover:bg-zinc-500/15 opacity-70"
-                  }`}
                 >
                   {p.label}
                 </button>
               ))}
-
-              <button
-                type="button"
-                onClick={() => void handleLaunchScrcpy()}
-                disabled={scrcpyBusy}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition disabled:opacity-50 cursor-pointer"
-              >
-                {scrcpyBusy ? "Hazırlanıyor..." : "Başlat"}
-              </button>
             </div>
           </div>
 
           {downloadProgress && downloadProgress.taskId === "scrcpy" && (
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] mono-metric">
+              <div className="flex justify-between text-[10.5px] mono-metric" style={{ color: "var(--ink-3)" }}>
                 <span>{downloadProgress.label}</span>
                 <span>%{downloadProgress.percent}</span>
               </div>
-              <div className="h-1.5 rounded-full bg-zinc-500/20 overflow-hidden">
-                <div className="h-full bg-orange-500 transition-all" style={{ width: `${downloadProgress.percent}%` }} />
+              <div className="meter">
+                <i style={{ width: `${downloadProgress.percent}%` }} />
               </div>
             </div>
           )}
         </div>
 
-        {/* Text & URL Beam Bar */}
-        <form onSubmit={(e) => void handleBeamSubmit(e)} className="deck-panel p-3 flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-            <ExternalLink className="w-4 h-4" />
-          </div>
+        {/* Metin / bağlantı gönder */}
+        <form onSubmit={(e) => void handleBeamSubmit(e)} className="deck-panel p-2.5 flex items-center gap-2">
+          <ExternalLink className="w-3.5 h-3.5 shrink-0 ml-1" style={{ color: "var(--ink-3)" }} />
           <input
             type="text"
             value={beamInput}
             onChange={(e) => setBeamInput(e.target.value)}
-            placeholder="TV'ye metin ışınla veya https:// bağlantı yapıştırıp anında aç..."
-            className="deck-input flex-1 px-3.5 py-2 text-xs font-medium"
+            placeholder="TV'ye metin gönder veya https:// bağlantı aç…"
+            className="deck-input flex-1 px-3 py-1.5 text-[12px]"
           />
           <button
             type="button"
             disabled={beamBusy}
             onClick={() => void handlePasteAndBeam()}
-            title="Bilgisayar panosundaki metni/linki doğrudan TV'ye gönder"
-            className="deck-module deck-module-interactive px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            title="Panodaki metni TV'ye gönder"
+            className="btn h-8 px-2.5"
           >
-            <ClipboardPaste className="w-3.5 h-3.5 text-emerald-500" />
-            Panodan Gönder
+            <ClipboardPaste className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Pano</span>
           </button>
-          <button
-            type="submit"
-            disabled={beamBusy || !beamInput.trim()}
-            className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold flex items-center gap-1.5 disabled:opacity-45 transition cursor-pointer"
-          >
+          <button type="submit" disabled={beamBusy || !beamInput.trim()} className="btn btn-primary h-8 px-3.5">
             <Send className="w-3.5 h-3.5" />
-            IŞINLA
+            Gönder
           </button>
         </form>
 
-        {/* Programmable Smart Macro Sequences Deck */}
-        <div className="deck-panel p-3.5 space-y-3">
+        {/* Makrolar */}
+        <div className="deck-panel p-3 space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Workflow className="w-4 h-4 text-orange-500" />
-              <span className="text-xs font-extrabold uppercase tracking-wider">Akıllı Kumanda Makroları</span>
+              <Workflow className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+              <span className="title-md">Makrolar</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setMacroCreatorOpen((v) => !v)}
-              className="px-2.5 py-1 rounded-lg bg-zinc-500/15 hover:bg-zinc-500/25 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3 h-3 text-emerald-500" />
-              Yeni Makro
+            <button type="button" onClick={() => setMacroCreatorOpen((v) => !v)} className="btn h-7 px-2">
+              <Plus className="w-3.5 h-3.5" />
+              Yeni
             </button>
           </div>
 
@@ -1041,22 +937,22 @@ export const CockpitStage: React.FC = () => {
                 setMacroCreatorOpen(false);
                 notify("success", `"${created.name}" makrosu eklendi`);
               }}
-              className="deck-module p-3 space-y-2.5"
+              className="deck-module p-2.5 space-y-2"
             >
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="text"
                   value={newMacroName}
                   onChange={(e) => setNewMacroName(e.target.value)}
-                  placeholder="Makro adı (ör. Akşam Maç Modu)"
-                  className="deck-input px-2.5 py-1.5 text-xs"
+                  placeholder="Makro adı"
+                  className="deck-input px-2.5 py-1.5 text-[11.5px]"
                 />
                 <input
                   type="text"
                   value={newMacroApp}
                   onChange={(e) => setNewMacroApp(e.target.value)}
-                  placeholder="Açılacak paket (opsiyonel)"
-                  className="deck-input px-2.5 py-1.5 text-xs mono-metric"
+                  placeholder="Paket adı (opsiyonel)"
+                  className="deck-input px-2.5 py-1.5 text-[11.5px] mono-metric"
                 />
                 <div className="flex items-center gap-2">
                   <input
@@ -1066,21 +962,14 @@ export const CockpitStage: React.FC = () => {
                     value={newMacroVol}
                     onChange={(e) => setNewMacroVol(e.target.value)}
                     placeholder="Ses"
-                    className="deck-input w-16 px-2 py-1.5 text-xs mono-metric"
-                    title="Ses Seviyesi"
+                    title="Ses seviyesi"
+                    className="deck-input w-14 px-2 py-1.5 text-[11.5px] mono-metric"
                   />
-                  <label className="text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newMacroSweep}
-                      onChange={(e) => setNewMacroSweep(e.target.checked)}
-                    />
-                    RAM Süpür
+                  <label className="text-[11px] flex items-center gap-1.5 cursor-pointer" style={{ color: "var(--ink-2)" }}>
+                    <input type="checkbox" checked={newMacroSweep} onChange={(e) => setNewMacroSweep(e.target.checked)} />
+                    RAM süpür
                   </label>
-                  <button
-                    type="submit"
-                    className="ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
-                  >
+                  <button type="submit" className="btn btn-solid h-7 px-3 ml-auto">
                     Kaydet
                   </button>
                 </div>
@@ -1088,169 +977,167 @@ export const CockpitStage: React.FC = () => {
             </form>
           )}
 
-          <div className="flex flex-wrap gap-2">
-            {(config.macros || []).map((mac) => (
-              <div
-                key={mac.id}
-                className="deck-module deck-module-interactive px-3 py-2 rounded-xl flex items-center gap-2"
-              >
-                <button
-                  type="button"
-                  disabled={macroBusyId !== null}
-                  onClick={async () => {
-                    if (!connection.connected) return setConnectModalOpen(true);
-                    setMacroBusyId(mac.id);
-                    pulseIr();
-                    try {
-                      await window.mibox.runMacro(mac);
-                      await refreshOverview();
-                      notify("success", `"${mac.name}" makrosu tamamlandı`);
-                    } catch (err) {
-                      notify("error", err instanceof Error ? err.message : String(err));
-                    } finally {
-                      setMacroBusyId(null);
-                    }
-                  }}
-                  className="flex items-center gap-1.5 text-xs font-extrabold cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>{macroBusyId === mac.id ? "Çalışıyor..." : mac.name}</span>
-                  <span className="mono-metric text-[10px] opacity-60">({mac.steps.length} adım)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void updateConfig({
-                      macros: (config.macros || []).filter((x) => x.id !== mac.id)
-                    })
-                  }
-                  className="opacity-50 hover:opacity-100 hover:text-rose-500 cursor-pointer"
-                  title="Makroyu Sil"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-          </div>
+          {(config.macros || []).length === 0 ? (
+            <div className="subtle">Henüz makro yok. Tek tuşla ses + uygulama + RAM temizliği zinciri kurun.</div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {(config.macros || []).map((mac) => (
+                <div key={mac.id} className="deck-module flex items-center gap-1 pl-2.5 pr-1.5 py-1">
+                  <button
+                    type="button"
+                    disabled={macroBusyId !== null}
+                    onClick={async () => {
+                      if (!connected) return setConnectModalOpen(true);
+                      setMacroBusyId(mac.id);
+                      pulseIr();
+                      try {
+                        await window.mibox.runMacro(mac);
+                        await refreshOverview();
+                        notify("success", `"${mac.name}" tamamlandı`);
+                      } catch (err) {
+                        notify("error", err instanceof Error ? err.message : String(err));
+                      } finally {
+                        setMacroBusyId(null);
+                      }
+                    }}
+                    className="flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
+                    style={{ color: "var(--ink)" }}
+                  >
+                    <Play className="w-3 h-3" style={{ color: "var(--ink-3)" }} />
+                    {macroBusyId === mac.id ? "Çalışıyor…" : mac.name}
+                    <span className="mono-metric text-[10px]" style={{ color: "var(--ink-3)" }}>
+                      {mac.steps.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void updateConfig({ macros: (config.macros || []).filter((x) => x.id !== mac.id) })}
+                    className="btn h-5 w-5 px-0"
+                    title="Makroyu sil"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* RIGHT WING: Segmented Hardware Telemetry & Turbo Deck */}
-      <section className="lg:col-span-3 space-y-4">
-        <div className="deck-panel p-4 space-y-4">
-          {/* Device Identity Header */}
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-orange-500 mono-metric">
-                DONANIM TELEMETRİSİ
-              </div>
-              <h2 className="text-sm font-extrabold tracking-tight mt-0.5">
-                {connection.connected
+      {/* ═══ SAĞ: Telemetri ═══ */}
+      <section className="lg:col-span-3">
+        <div className="deck-panel p-3 space-y-3.5">
+          <div className="section-head">
+            <div className="min-w-0">
+              <div className="eyebrow">Cihaz</div>
+              <h2 className="text-[13px] font-semibold tracking-tight mt-0.5 truncate">
+                {connected
                   ? `${overview?.brand || connection.brand || "Android"} ${overview?.model || connection.model || "TV"}`
-                  : "Çevrimdışı Güverte"}
+                  : "Bağlı değil"}
               </h2>
-              <div className="mono-metric text-[11px] mt-0.5" style={{ color: "var(--ink-3)" }}>
-                {overview
-                  ? `Android ${overview.androidVersion} (SDK ${overview.sdk}) · ${overview.abi}`
-                  : connection.adbAvailable
-                    ? connection.adbVersion
-                    : "ADB motoru aranıyor"}
-              </div>
             </div>
             <button
               type="button"
               onClick={() => void refreshOverview()}
-              disabled={!connection.connected || overviewLoading}
-              className="deck-module deck-module-interactive p-2 rounded-xl disabled:opacity-40 cursor-pointer"
-              title="Telemetriyi Yenile"
+              disabled={!connected || overviewLoading}
+              className="btn h-7 w-7 px-0"
+              title="Yenile"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${overviewLoading ? "animate-spin text-emerald-500" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${overviewLoading ? "animate-spin" : ""}`} />
             </button>
           </div>
 
-          {/* RAM LED Gauge */}
-          <div className="deck-module p-3 space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold flex items-center gap-1.5">
-                <Gauge className="w-3.5 h-3.5 text-emerald-500" />
-                RAM Bellek
-              </span>
-              <span className="mono-metric font-bold text-[11px]">
-                {overview ? `${overview.ramUsedMb}/${overview.ramTotalMb} MB (%${overview.ramPercent})` : "—"}
-              </span>
-            </div>
-            <SegmentedLedBar percent={overview?.ramPercent ?? 0} tone="emerald" />
+          <div className="mono-metric text-[10.5px] -mt-1.5" style={{ color: "var(--ink-3)" }}>
+            {overview
+              ? `Android ${overview.androidVersion} · SDK ${overview.sdk} · ${overview.abi}`
+              : connection.adbAvailable
+                ? connection.adbVersion
+                : "ADB aranıyor"}
           </div>
 
-          {/* NAND Storage LED Gauge */}
-          <div className="deck-module p-3 space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold flex items-center gap-1.5">
-                <HardDrive className="w-3.5 h-3.5 text-orange-500" />
-                Dahili NAND (/data)
+          {/* RAM */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] font-medium flex items-center gap-1.5" style={{ color: "var(--ink-2)" }}>
+                <Gauge className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                RAM
               </span>
-              <span className="mono-metric font-bold text-[11px]">
-                {overview ? `${overview.storageFreeGb} GB BOŞ` : "—"}
+              <span className="mono-metric text-[11px]">
+                {overview ? `${overview.ramUsedMb} / ${overview.ramTotalMb} MB` : "—"}
               </span>
             </div>
-            <SegmentedLedBar percent={overview?.storagePercent ?? 0} tone="orange" />
-            {overview && (
-              <div className="mono-metric text-[10px] pt-1" style={{ color: "var(--ink-3)" }}>
-                Kullanılan: {overview.storageUsedGb} GB / Toplam: {overview.storageTotalGb} GB
-              </div>
-            )}
+            <div className="meter" data-tone={(overview?.ramPercent ?? 0) > 85 ? "danger" : "ok"}>
+              <i style={{ width: `${Math.min(100, overview?.ramPercent ?? 0)}%` }} />
+            </div>
+            <div className="mono-metric text-[10px]" style={{ color: "var(--ink-3)" }}>
+              %{overview?.ramPercent ?? 0} dolu
+            </div>
           </div>
 
-          {/* SoC, Thermal & Network Readout */}
-          <div className="grid grid-cols-2 gap-2">
+          {/* NAND */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] font-medium flex items-center gap-1.5" style={{ color: "var(--ink-2)" }}>
+                <HardDrive className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                Dahili depolama
+              </span>
+              <span className="mono-metric text-[11px]">{overview ? `${overview.storageFreeGb} GB boş` : "—"}</span>
+            </div>
+            <div className="meter" data-tone="accent">
+              <i style={{ width: `${Math.min(100, overview?.storagePercent ?? 0)}%` }} />
+            </div>
+            <div className="mono-metric text-[10px]" style={{ color: "var(--ink-3)" }}>
+              {overview ? `${overview.storageUsedGb} / ${overview.storageTotalGb} GB kullanılıyor` : "—"}
+            </div>
+          </div>
+
+          {/* SoC + Ağ */}
+          <div className="grid grid-cols-2 gap-1.5">
             <div className="deck-module p-2.5">
-              <div className="text-[10px] font-bold uppercase flex items-center gap-1" style={{ color: "var(--ink-3)" }}>
-                <Cpu className="w-3 h-3 text-emerald-500" />
-                İşlemci / Isı
+              <div className="eyebrow flex items-center gap-1">
+                <Cpu className="w-3 h-3" />
+                İşlemci
               </div>
-              <div className="mono-metric text-xs font-extrabold mt-1 truncate">
-                {overview ? `${overview.cpuCores} Çekirdek` : "—"}
+              <div className="mono-metric text-[11.5px] font-semibold mt-1 truncate">
+                {overview ? `${overview.cpuCores} çekirdek` : "—"}
               </div>
-              <div className="mono-metric text-[11px] text-orange-400 font-semibold flex items-center gap-1 mt-0.5">
+              <div className="mono-metric text-[10.5px] flex items-center gap-1 mt-0.5" style={{ color: "var(--ink-3)" }}>
                 <Flame className="w-3 h-3" />
-                {overview?.temperatureC != null ? `${overview.temperatureC}°C` : "Sensör Yok"}
+                {overview?.temperatureC != null ? `${overview.temperatureC}°C` : "sensör yok"}
               </div>
             </div>
-
             <div className="deck-module p-2.5">
-              <div className="text-[10px] font-bold uppercase flex items-center gap-1" style={{ color: "var(--ink-3)" }}>
-                <Wifi className="w-3 h-3 text-emerald-500" />
-                Ağ & DNS
+              <div className="eyebrow flex items-center gap-1">
+                <Wifi className="w-3 h-3" />
+                Ağ
               </div>
-              <div className="mono-metric text-xs font-extrabold mt-1 truncate">
+              <div className="mono-metric text-[11.5px] font-semibold mt-1 truncate">
                 {overview?.wifiSsid || overview?.ipAddress || "—"}
               </div>
-              <div className="mono-metric text-[10px] text-emerald-500 font-semibold flex items-center gap-1 mt-0.5 truncate">
+              <div className="mono-metric text-[10.5px] flex items-center gap-1 mt-0.5 truncate" style={{ color: "var(--ink-3)" }}>
                 <ShieldCheck className="w-3 h-3 shrink-0" />
-                {overview?.privateDnsMode === "hostname"
-                  ? overview.privateDnsHost
-                  : overview?.privateDnsMode || "Standart DNS"}
+                {overview?.privateDnsMode === "hostname" ? overview.privateDnsHost : overview?.privateDnsMode || "Standart DNS"}
               </div>
             </div>
           </div>
 
-          {/* 3-Way Hardware Turbo Animation Switch */}
+          {/* Animasyon hızı */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-orange-500" />
-                Arayüz Animasyon Hızı
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] font-medium flex items-center gap-1.5" style={{ color: "var(--ink-2)" }}>
+                <Sparkles className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                Animasyon hızı
               </span>
               <span className="mono-metric text-[10px]" style={{ color: "var(--ink-3)" }}>
-                Şu an: {activeScale}x
+                {activeScale}x
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl" style={{ backgroundColor: "var(--field)" }}>
+            <div className="seg">
               {(
                 [
-                  { scale: "0", label: "0x TURBO" },
-                  { scale: "0.5", label: "0.5x AKICI" },
-                  { scale: "1", label: "1x STOK" }
+                  { scale: "0", label: "0x" },
+                  { scale: "0.5", label: "0.5x" },
+                  { scale: "1", label: "1x" }
                 ] as const
               ).map((opt) => {
                 const active =
@@ -1262,12 +1149,8 @@ export const CockpitStage: React.FC = () => {
                     key={opt.scale}
                     type="button"
                     disabled={deckBusy !== null}
+                    data-active={active}
                     onClick={() => void handleAnimScale(opt.scale)}
-                    className={`py-1.5 rounded-lg text-[11px] font-extrabold mono-metric transition cursor-pointer ${
-                      active
-                        ? "bg-orange-500 text-white shadow"
-                        : "hover:bg-zinc-500/15 opacity-75"
-                    }`}
                   >
                     {opt.label}
                   </button>
@@ -1276,26 +1159,24 @@ export const CockpitStage: React.FC = () => {
             </div>
           </div>
 
-          {/* Stay-Awake & Sleep Timeout Switch */}
+          {/* Uyku */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-emerald-500" />
-                Ekran Uyku Zamanlayıcı
+            <div className="flex items-center justify-between">
+              <span className="text-[11.5px] font-medium flex items-center gap-1.5" style={{ color: "var(--ink-2)" }}>
+                <Clock className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                Ekran uykusu
               </span>
               <span className="mono-metric text-[10px]" style={{ color: "var(--ink-3)" }}>
-                {sleepState.stayAwake
-                  ? "Uyanık"
-                  : `${Math.round(sleepState.screenOffTimeoutMs / 60000)} dk`}
+                {sleepState.stayAwake ? "hep açık" : `${Math.round(sleepState.screenOffTimeoutMs / 60000)} dk`}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1 p-1 rounded-xl" style={{ backgroundColor: "var(--field)" }}>
+            <div className="seg">
               {(
                 [
                   { label: "15 dk", stay: false, ms: 900000 },
                   { label: "30 dk", stay: false, ms: 1800000 },
-                  { label: "1 Saat", stay: false, ms: 3600000 },
-                  { label: "UYANIK", stay: true, ms: 3600000 }
+                  { label: "1 saat", stay: false, ms: 3600000 },
+                  { label: "Açık", stay: true, ms: 3600000 }
                 ] as const
               ).map((preset) => {
                 const active = preset.stay
@@ -1306,12 +1187,8 @@ export const CockpitStage: React.FC = () => {
                     key={preset.label}
                     type="button"
                     disabled={deckBusy !== null}
+                    data-active={active}
                     onClick={() => void handleSetSleepPreset(preset.stay, preset.ms, preset.label)}
-                    className={`py-1.5 rounded-lg text-[10px] font-extrabold mono-metric transition cursor-pointer ${
-                      active
-                        ? "bg-emerald-600 text-white shadow"
-                        : "hover:bg-zinc-500/15 opacity-75"
-                    }`}
                   >
                     {preset.label}
                   </button>
@@ -1320,41 +1197,34 @@ export const CockpitStage: React.FC = () => {
             </div>
           </div>
 
-          {/* 1-Tap Hardware Deck Actions */}
-          <div className="space-y-2 pt-1">
+          {/* Bakım */}
+          <div className="space-y-1.5 pt-0.5">
             <button
               type="button"
               disabled={deckBusy !== null}
               onClick={() => void handleRamSweep()}
-              className="w-full deck-module deck-module-interactive p-2.5 rounded-xl flex items-center justify-between border border-emerald-500/30 cursor-pointer"
+              className="deck-module deck-module-interactive w-full px-2.5 py-2 flex items-center justify-between"
             >
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
-                  <Zap className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-extrabold">RAM Turbo Süpürge</div>
-                  <div className="text-[10px]" style={{ color: "var(--ink-3)" }}>
-                    Arka plan uygulamalarını kapatıp belleği boşaltır
-                  </div>
-                </div>
-              </div>
-              <span className="mono-metric text-[10px] font-bold text-emerald-500">
-                {deckBusy === "ramsweep" ? "..." : "BAŞLAT"}
+              <span className="flex items-center gap-2 text-[11.5px] font-medium">
+                <Zap className="w-3.5 h-3.5" style={{ color: "var(--ok)" }} />
+                RAM süpür
+              </span>
+              <span className="mono-metric text-[10px]" style={{ color: "var(--ink-3)" }}>
+                {deckBusy === "ramsweep" ? "…" : "başlat"}
               </span>
             </button>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 disabled={deckBusy !== null}
                 onClick={() => void handleTrimCache()}
-                className="deck-module deck-module-interactive p-2.5 rounded-xl text-left space-y-1 cursor-pointer"
+                className="deck-module deck-module-interactive px-2.5 py-2 text-left"
               >
-                <Trash2 className="w-4 h-4 text-emerald-500" />
-                <div className="text-xs font-bold">Önbellek Süpür</div>
-                <div className="text-[10px]" style={{ color: "var(--ink-3)" }}>
-                  pm trim-caches
+                <Trash2 className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                <div className="text-[11.5px] font-medium mt-1">Önbellek</div>
+                <div className="mono-metric text-[9.5px]" style={{ color: "var(--ink-3)" }}>
+                  trim-caches
                 </div>
               </button>
 
@@ -1362,51 +1232,53 @@ export const CockpitStage: React.FC = () => {
                 type="button"
                 disabled={deckBusy !== null}
                 onClick={() => void handleQuickSnapshot()}
-                className="deck-module deck-module-interactive p-2.5 rounded-xl text-left space-y-1 cursor-pointer"
+                className="deck-module deck-module-interactive px-2.5 py-2 text-left"
               >
-                <Archive className="w-4 h-4 text-orange-500" />
-                <div className="text-xs font-bold">Durum Yedeği</div>
-                <div className="text-[10px]" style={{ color: "var(--ink-3)" }}>
-                  Anlık Snapshot
+                <Archive className="w-3.5 h-3.5" style={{ color: "var(--ink-3)" }} />
+                <div className="text-[11.5px] font-medium mt-1">Yedek al</div>
+                <div className="mono-metric text-[9.5px]" style={{ color: "var(--ink-3)" }}>
+                  snapshot
                 </div>
               </button>
             </div>
 
-            <div className="relative">
+            <div>
               <button
                 type="button"
                 onClick={() => setRebootMenu((v) => !v)}
-                className="w-full deck-module deck-module-interactive px-3 py-2.5 rounded-xl flex items-center justify-between text-xs font-bold text-rose-500 cursor-pointer"
+                className="btn w-full h-8 justify-between px-2.5"
+                style={{ color: "var(--ink-2)" }}
               >
-                <span className="flex items-center gap-2">
-                  <Power className="w-4 h-4" />
-                  Cihazı Yeniden Başlat
+                <span className="flex items-center gap-2 text-[11.5px] font-medium">
+                  <Power className="w-3.5 h-3.5" />
+                  Yeniden başlat
                 </span>
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${rebootMenu ? "rotate-180" : ""}`} />
               </button>
 
               {rebootMenu && (
-                <div className="mt-1.5 deck-panel p-1.5 space-y-1 border border-rose-500/30">
+                <div className="mt-1.5 deck-module p-1 space-y-0.5">
                   <button
                     type="button"
                     onClick={() => void handleReboot("normal")}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-zinc-500/15 cursor-pointer"
+                    className="btn w-full h-7 justify-start px-2.5 text-[11.5px]"
                   >
-                    Normal Yeniden Başlat
+                    Normal
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleReboot("recovery")}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-500 hover:bg-amber-500/10 cursor-pointer"
+                    className="btn w-full h-7 justify-start px-2.5 text-[11.5px]"
+                    style={{ color: "var(--accent)" }}
                   >
-                    Recovery Kurtarma Modu
+                    Recovery
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleReboot("bootloader")}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                    className="btn btn-danger w-full h-7 justify-start px-2.5 text-[11.5px]"
                   >
-                    Fastboot / Bootloader Modu
+                    Bootloader
                   </button>
                 </div>
               )}

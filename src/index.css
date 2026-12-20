@@ -1,64 +1,160 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+   MIBOX // CALM DECK
+   Sakin yüzey, tek vurgu rengi, ince çizgi. Gürültü yok.
+   ------------------------------------------------------------------ */
+
 @layer base {
   :root {
-    --canvas: #f2f0eb;
-    --canvas-dot: rgba(24, 24, 27, 0.06);
-    --panel: rgba(255, 255, 255, 0.88);
-    --panel-solid: #ffffff;
-    --module: #e8e5dd;
-    --module-hover: #dedad0;
-    --field: #faf9f6;
-    --line: rgba(24, 24, 27, 0.10);
-    --line-strong: rgba(24, 24, 27, 0.20);
-    --ink: #141416;
-    --ink-2: #52525b;
-    --ink-3: #71717a;
-    --signal: #059669;
-    --signal-soft: rgba(5, 150, 105, 0.12);
-    --ember: #ea580c;
-    --ember-soft: rgba(234, 88, 12, 0.12);
-    --dock-bg: rgba(255, 255, 255, 0.82);
-    --remote-shell: linear-gradient(180deg, #e4e2dc 0%, #d4d1c8 100%);
-    --remote-well: #cac6bc;
+    --canvas: #f7f6f3;
+    --panel: #ffffff;
+    --panel-flat: #fbfaf8;
+    --module: #f4f2ee;
+    --module-hover: #ece9e3;
+    --field: #ffffff;
+    --line: rgba(23, 24, 26, 0.08);
+    --line-strong: rgba(23, 24, 26, 0.14);
+    --ink: #17181a;
+    --ink-2: #5b6067;
+    --ink-3: #8d9299;
+    --accent: #c2410c;
+    --accent-soft: rgba(194, 65, 12, 0.10);
+    --accent-ink: #ffffff;
+    --ok: #15803d;
+    --ok-soft: rgba(21, 128, 61, 0.10);
+    --danger: #dc2626;
+    --danger-soft: rgba(220, 38, 38, 0.10);
+    --seg-active: #ffffff;
+    --seg-active-ink: #17181a;
+    --shadow-soft: 0 1px 2px rgba(23, 24, 26, 0.05), 0 8px 24px -18px rgba(23, 24, 26, 0.35);
+    --dock-bg: rgba(255, 255, 255, 0.94);
+    --remote-shell: #f4f2ee;
+    --remote-well: #ffffff;
+    --r-lg: 16px;
+    --r-md: 12px;
+    --r-sm: 9px;
   }
 
   html.dark {
-    --canvas: #09090b;
-    --canvas-dot: rgba(255, 255, 255, 0.035);
-    --panel: rgba(20, 20, 23, 0.78);
-    --panel-solid: #141417;
-    --module: #1c1c21;
-    --module-hover: #25252c;
-    --field: #101013;
-    --line: rgba(255, 255, 255, 0.075);
-    --line-strong: rgba(255, 255, 255, 0.16);
-    --ink: #fafafa;
-    --ink-2: #a1a1aa;
-    --ink-3: #71717a;
-    --signal: #10b981;
-    --signal-soft: rgba(16, 185, 129, 0.14);
-    --ember: #f97316;
-    --ember-soft: rgba(249, 115, 22, 0.15);
-    --dock-bg: rgba(18, 18, 22, 0.82);
-    --remote-shell: linear-gradient(180deg, #1b1b20 0%, #101013 100%);
-    --remote-well: #0b0b0e;
+    --canvas: #0a0b0d;
+    --panel: #101114;
+    --panel-flat: #0d0e11;
+    --module: #16181c;
+    --module-hover: #1d2026;
+    --field: #0c0d10;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-strong: rgba(255, 255, 255, 0.13);
+    --ink: #edeef0;
+    --ink-2: #9ba1a8;
+    --ink-3: #6c7278;
+    --accent: #fb923c;
+    --accent-soft: rgba(251, 146, 60, 0.12);
+    --accent-ink: #1a1206;
+    --ok: #4ade80;
+    --ok-soft: rgba(74, 222, 128, 0.12);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.12);
+    --seg-active: rgba(255, 255, 255, 0.09);
+    --seg-active-ink: #ffffff;
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --dock-bg: rgba(16, 17, 20, 0.94);
+    --remote-shell: #121317;
+    --remote-well: #16181c;
   }
 
   body {
     background-color: var(--canvas);
-    background-image:
-      radial-gradient(circle at 15% -10%, rgba(16, 185, 129, 0.07), transparent 40%),
-      radial-gradient(circle at 85% 110%, rgba(249, 115, 22, 0.06), transparent 40%),
-      radial-gradient(var(--canvas-dot) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 22px 22px;
     color: var(--ink);
     font-family: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+    font-size: 13px;
     user-select: none;
+    -webkit-font-smoothing: antialiased;
   }
 
   input, textarea, pre, code {
     user-select: text;
+  }
+
+  /* Karnaval yok: tek vurgu, tek uyarı, tek tehlike. */
+  :root, html.dark {
+    --color-emerald-400: #4ade80;
+    --color-emerald-500: #34d399;
+    --color-emerald-600: #16a34a;
+    --color-teal-400: #4ade80;
+    --color-teal-500: #34d399;
+    --color-lime-400: #4ade80;
+    --color-lime-500: #34d399;
+
+    --color-orange-400: #fdba74;
+    --color-orange-500: #fb923c;
+    --color-orange-600: #f97316;
+    --color-amber-400: #fbbf24;
+    --color-amber-500: #f59e0b;
+    --color-yellow-400: #fbbf24;
+    --color-yellow-500: #f59e0b;
+
+    --color-rose-400: #f87171;
+    --color-rose-500: #ef4444;
+    --color-rose-600: #dc2626;
+    --color-red-400: #f87171;
+    --color-red-500: #ef4444;
+
+    /* Geri kalan tonlar nötr: gökkuşağı yok. */
+    --color-sky-400: #9ba1a8;
+    --color-sky-500: #8b9098;
+    --color-sky-600: #7c8189;
+    --color-cyan-400: #9ba1a8;
+    --color-cyan-500: #8b9098;
+    --color-blue-400: #9ba1a8;
+    --color-blue-500: #8b9098;
+    --color-indigo-400: #9ba1a8;
+    --color-indigo-500: #8b9098;
+    --color-violet-400: #9ba1a8;
+    --color-violet-500: #8b9098;
+    --color-purple-400: #9ba1a8;
+    --color-purple-500: #8b9098;
+    --color-fuchsia-400: #9ba1a8;
+    --color-fuchsia-500: #8b9098;
+    --color-pink-400: #9ba1a8;
+    --color-pink-500: #8b9098;
+  }
+
+  html.dark {
+    --color-emerald-400: #6ee7a0;
+    --color-emerald-500: #4ade80;
+    --color-emerald-600: #22c55e;
+    --color-teal-400: #6ee7a0;
+    --color-teal-500: #4ade80;
+    --color-lime-400: #6ee7a0;
+    --color-lime-500: #4ade80;
+    --color-orange-400: #fdba74;
+    --color-orange-500: #fb923c;
+    --color-orange-600: #f97316;
+    --color-amber-400: #fbbf24;
+    --color-amber-500: #f59e0b;
+    --color-rose-400: #fca5a5;
+    --color-rose-500: #f87171;
+    --color-rose-600: #ef4444;
+    --color-red-400: #fca5a5;
+    --color-red-500: #f87171;
+    --color-sky-400: #9ba1a8;
+    --color-sky-500: #8b9098;
+    --color-sky-600: #7c8189;
+    --color-cyan-400: #9ba1a8;
+    --color-cyan-500: #8b9098;
+    --color-blue-400: #9ba1a8;
+    --color-blue-500: #8b9098;
+    --color-indigo-400: #9ba1a8;
+    --color-indigo-500: #8b9098;
+    --color-violet-400: #9ba1a8;
+    --color-violet-500: #8b9098;
+    --color-purple-400: #9ba1a8;
+    --color-purple-500: #8b9098;
+    --color-fuchsia-400: #9ba1a8;
+    --color-fuchsia-500: #8b9098;
+    --color-pink-400: #9ba1a8;
+    --color-pink-500: #8b9098;
   }
 }
 
@@ -70,75 +166,322 @@
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(113, 113, 122, 0.35);
+  background: var(--line-strong);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ember);
+  background: var(--ink-3);
 }
 
-/* Deck Glass & Industrial Tactile Surfaces */
+/* ---------- Yüzeyler ---------- */
+
 .deck-panel {
   background: var(--panel);
-  backdrop-filter: blur(18px);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--r-lg);
 }
 
 .deck-module {
   background-color: var(--module);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .deck-module-interactive:hover {
   background-color: var(--module-hover);
-  border-color: var(--line-strong);
 }
 
 .deck-input {
   background-color: var(--field);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   color: var(--ink);
-  border-radius: 11px;
+  border-radius: var(--r-sm);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.deck-input::placeholder {
+  color: var(--ink-3);
 }
 .deck-input:focus {
   outline: none;
-  border-color: var(--signal);
-  box-shadow: 0 0 0 3px var(--signal-soft);
+  border-color: var(--ink-3);
+  box-shadow: 0 0 0 3px var(--line);
 }
 
 .deck-dock {
   background: var(--dock-bg);
-  backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-soft);
 }
 
 .remote-chassis {
   background: var(--remote-shell);
-  border: 1px solid var(--line-strong);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 20px 40px -20px rgba(0, 0, 0, 0.65);
+  border: 1px solid var(--line);
+  border-radius: 22px;
 }
 
 .remote-dpad-well {
   background: var(--remote-well);
-  border: 1px solid var(--line-strong);
-  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--line);
 }
+
+/* ---------- Tipografi ---------- */
 
 .mono-metric {
   font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.eyebrow {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.title-md {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.subtle {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+/* ---------- Kontroller ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.7rem;
+  border-radius: var(--r-sm);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: var(--module-hover);
+  color: var(--ink);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-tile {
+  background: var(--module);
+  color: var(--ink-2);
+}
+.btn-tile:hover:not(:disabled) {
+  background: var(--module-hover);
+  color: var(--ink);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+  color: var(--accent-ink);
+}
+
+.btn-solid {
+  background: var(--ink);
+  color: var(--canvas);
+  font-weight: 650;
+}
+.btn-solid:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--canvas);
+  filter: brightness(0.92);
+}
+
+.btn-danger {
+  color: var(--danger);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Segmented control */
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--module);
+}
+.seg > button {
+  flex: 1 1 0%;
+  padding: 0.34rem 0.5rem;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  transition: background-color 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg > button:hover:not(:disabled) {
+  color: var(--ink);
+}
+.seg > button[data-active="true"] {
+  background: var(--seg-active);
+  color: var(--seg-active-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.seg > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* İnce ölçer */
+.meter {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--module-hover);
+  overflow: hidden;
+}
+.meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink-2);
+  transition: width 0.45s ease;
+}
+.meter[data-tone="ok"] > i {
+  background: var(--ok);
+}
+.meter[data-tone="accent"] > i {
+  background: var(--accent);
+}
+.meter[data-tone="danger"] > i {
+  background: var(--danger);
+}
+
+/* Durum noktası */
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ink-3);
+  flex: none;
+}
+.dot[data-tone="ok"] {
+  background: var(--ok);
+}
+.dot[data-tone="accent"] {
+  background: var(--accent);
+}
+.dot[data-tone="danger"] {
+  background: var(--danger);
+}
+.dot[data-live="true"] {
+  animation: dot-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Bölüm başlığı çizgisi */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------- Sakin dolgular ----------
+   Doygun dolgulu butonlar: vurgu rengi yalnızca durum ve seçili öğede kalır.
+   Eylem butonları mürekkep veya tonlu yüzey olur. */
+
+[class~="bg-orange-500"][class~="text-white"],
+[class~="bg-orange-600"][class~="text-white"] {
+  background-color: var(--ink) !important;
+  color: var(--canvas) !important;
+  box-shadow: none !important;
+}
+[class~="hover:bg-orange-600"]:hover,
+[class~="hover:bg-orange-500"]:hover {
+  background-color: var(--ink) !important;
+  filter: brightness(0.88);
+}
+[class~="bg-orange-500"][class~="text-white"]:hover,
+[class~="bg-orange-600"][class~="text-white"]:hover {
+  background-color: var(--ink) !important;
+  filter: brightness(0.88);
+  color: var(--canvas) !important;
+}
+
+[class~="bg-emerald-600"][class~="text-white"],
+[class~="bg-emerald-500"][class~="text-white"] {
+  background-color: var(--ok-soft) !important;
+  color: var(--ok) !important;
+  box-shadow: none !important;
+}
+[class~="hover:bg-emerald-500"]:hover,
+[class~="hover:bg-emerald-600"]:hover {
+  background-color: var(--ok-soft) !important;
+  filter: brightness(1.1);
+}
+
+[class~="bg-rose-600"][class~="text-white"],
+[class~="bg-rose-500"][class~="text-white"] {
+  background-color: var(--danger-soft) !important;
+  color: var(--danger) !important;
+  box-shadow: none !important;
+}
+[class~="hover:bg-rose-500"]:hover,
+[class~="hover:bg-rose-600"]:hover {
+  background-color: var(--danger-soft) !important;
+  filter: brightness(1.1);
+}
+
+[class~="bg-amber-500"][class~="text-zinc-950"],
+[class~="bg-amber-500"][class~="text-white"] {
+  background-color: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  box-shadow: none !important;
+}
+
+/* Gölgeli parlamalar kapalı */
+[class*="shadow-orange-500"] {
+  box-shadow: none !important;
+}
+
+input[type="range"] {
+  accent-color: var(--ink-2);
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
 }

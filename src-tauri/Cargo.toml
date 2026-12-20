@@ -1,6 +1,6 @@
 [package]
 name = "mibox-konsol"
-version = "3.0.2"
+version = "3.0.3"
 description = "MiBox Konsol — Native Tauri v2 + Rust Spatial Hardware Deck for Android TV & Xiaomi Mi Box"
 authors = ["maventra-dev"]
 license = "MIT"
